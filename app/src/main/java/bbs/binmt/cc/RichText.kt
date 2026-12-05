@@ -132,7 +132,7 @@ fun RichText(
                 setTextIsSelectable(true)
                 movementMethod = LinkMovementMethod.getInstance()
                 includeFontPadding = false
-                breakStrategy = android.text.Layout.BREAK_STRATEGY_HIGH_QUALITY
+                breakStrategy = android.graphics.text.LineBreaker.BREAK_STRATEGY_HIGH_QUALITY
                 hyphenationFrequency = android.text.Layout.HYPHENATION_FREQUENCY_NORMAL
                 if (android.os.Build.VERSION.SDK_INT >= 28) setFallbackLineSpacing(false)
             }
