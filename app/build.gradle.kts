@@ -3,6 +3,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+val ciUnsignedRelease = providers.gradleProperty("ciUnsignedRelease").orNull == "true"
 android {
     namespace = "bbs.binmt.cc"
     compileSdk = 36
@@ -10,8 +11,8 @@ android {
         applicationId = "bbs.binmt.cc"
         minSdk = 24
         targetSdk = 36
-        versionCode = 76
-        versionName = "1.6.24"
+        versionCode = 77
+        versionName = "1.6.25"
         ndk { abiFilters += "arm64-v8a" }
     }
     signingConfigs {
@@ -24,7 +25,7 @@ android {
         }
     }
     buildTypes { release {
-        signingConfig = signingConfigs.getByName("release")
+        if (!ciUnsignedRelease) signingConfig = signingConfigs.getByName("release")
         isMinifyEnabled = true
         isShrinkResources = true
         proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
@@ -84,3 +85,4 @@ val verifyComposeAlignment by tasks.registering {
     }
 }
 tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(verifyComposeAlignment) }
+
