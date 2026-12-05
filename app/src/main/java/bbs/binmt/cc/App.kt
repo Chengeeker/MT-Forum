@@ -211,16 +211,20 @@ fun ForumApp(state: ForumState) {
                             else if (state.currentUrl.contains("k_misign")) "签到"
                             else state.page?.title ?: "MT论坛"
                     }
+                val readingBars = rememberReadingBars(state.currentUrl, root && state.tab == 0 || firstPost != null)
                 RouteMotionHost(motion) { motionModifier ->
                     Scaffold(
                         modifier = motionModifier,
                         containerColor = pageBackground,
                         contentColor = colors.onSurface,
                         topBar = {
-                            Box {
-                                FrostedBackdrop(Modifier.matchParentSize(), dark)
+                            val glass = readingHeaderGlass(backdrop.layer, { backdrop.origin }, pageBackground,
+                                state.settings.bool("liquidGlass"), state.settings.bool("translucentNavigationGlass"))
+                            Box(Modifier.readingSlide(readingBars, top = true)) {
+                                if (glass == null) FrostedBackdrop(Modifier.matchParentSize(), dark)
+                                else Box(Modifier.matchParentSize().then(glass))
                                 Column(
-                                    Modifier.background(pageBackground.copy(alpha = .45f))
+                                    if (glass != null) Modifier else Modifier.background(pageBackground.copy(alpha = .45f))
                                         .background(
                                             Brush.verticalGradient(
                                                 listOf(
@@ -448,7 +452,7 @@ fun ForumApp(state: ForumState) {
                                 }
                         },
                         bottomBar = {
-                            if (root) ForumNavigation(state)
+                            if (root) ForumNavigation(state, Modifier.readingSlide(readingBars, top = false))
                             else if (
                                 state.screen == "home" && state.page?.posts?.isNotEmpty() == true
                             )
@@ -474,7 +478,7 @@ fun ForumApp(state: ForumState) {
                                             else padding.calculateBottomPadding(),
                                     )
                                     .fillMaxSize()
-                                    .captureBackdrop(backdrop),
+                                    .captureBackdrop(backdrop).readingScroll(readingBars),
                                 contentAlignment = Alignment.TopCenter,
                             ) {
                                 val content = Modifier.widthIn(max = 1000.dp).fillMaxSize()
@@ -626,3 +630,4 @@ fun ForumApp(state: ForumState) {
         }
     }
 }
+
