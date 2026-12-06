@@ -455,6 +455,8 @@ fun AppearanceSettings(state: ForumState, modifier: Modifier) {
                 if(settings.bool("liquidGlass") && settings.bool("floatingNavigation")) NavigationGlassChoice(settings.bool("translucentNavigationGlass"), hapticsEnabled = settings.bool("haptics")) { state.persistSettings(mapOf("translucentNavigationGlass" to it)) }
             }
         }
+        item { AppearanceSection("手势与动效") { SettingSwitch(state, "feedImmersion", "时间线沉浸模式", "向下浏览时收起顶栏和底栏，反向滑动时恢复", Icons.Rounded.Swipe) } }
+        item { Spacer(Modifier.height(16.dp)) }
         item { AppearanceSection("触感与震动") {
             AppearanceToggle("触感与震动反馈", "vibration", settings.bool("haptics")) { state.setSetting("haptics", it) }
         } }

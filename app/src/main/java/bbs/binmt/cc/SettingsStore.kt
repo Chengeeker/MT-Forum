@@ -131,6 +131,7 @@ class SettingsStore(context: Context,private val password:WebDavSecrets=WebDavSe
                 "pureBlack" to false,
                 "dynamicColor" to false,
                 "floatingNavigation" to true,
+                "feedImmersion" to false,
                 "liquidGlass" to false,
                 "translucentNavigationGlass" to false,
                 "textScale" to 1f,
