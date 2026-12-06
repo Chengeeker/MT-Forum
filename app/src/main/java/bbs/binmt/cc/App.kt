@@ -211,7 +211,7 @@ fun ForumApp(state: ForumState) {
                             else if (state.currentUrl.contains("k_misign")) "签到"
                             else state.page?.title ?: "MT论坛"
                     }
-                val readingBars = rememberReadingBars(state.currentUrl, root && state.tab == 0 || firstPost != null)
+                val readingBars = rememberReadingBars(state.currentUrl, state.settings.bool("feedImmersion") && (root && state.tab == 0 || firstPost != null))
                 RouteMotionHost(motion) { motionModifier ->
                     Scaffold(
                         modifier = motionModifier,
