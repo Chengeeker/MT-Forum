@@ -370,7 +370,13 @@ fun ForumApp(state: ForumState) {
                                                     IconButton(onClick = { menu = true }) {
                                                         Icon(Icons.Outlined.MoreVert, "更多")
                                                     }
-                                                    DropdownMenu(menu, { menu = false }) {
+                                                    val shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+                                                    val menuGlass = postMenuGlass(
+                                                        shape,
+                                                        backdrop.layer.takeIf { state.settings.bool("liquidGlass") },
+                                                        state.settings.bool("translucentNavigationGlass"),
+                                                    ) { backdrop.coordinates }
+                                                    PostDropdownMenu(menu, { menu = false }, menuGlass, shape) {
                                                         DropdownMenuItem(
                                                             text = { Text("复制链接") },
                                                             onClick = {
