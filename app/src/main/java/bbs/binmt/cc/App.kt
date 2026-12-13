@@ -17,8 +17,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -233,16 +231,6 @@ fun ForumApp(state: ForumState) {
                                                 )
                                             )
                                         )
-                                        .drawWithContent {
-                                            drawContent()
-                                            val stroke = .5.dp.toPx()
-                                            drawLine(
-                                                colors.outlineVariant.copy(alpha = .24f),
-                                                Offset(0f, size.height - stroke / 2),
-                                                Offset(size.width, size.height - stroke / 2),
-                                                stroke,
-                                            )
-                                        }
                                 ) {
                                     Row(
                                         Modifier.fillMaxWidth()
@@ -421,10 +409,6 @@ fun ForumApp(state: ForumState) {
                                         }
                                     }
                                     PageNavigation(state)
-                                    HorizontalDivider(
-                                        thickness = .5.dp,
-                                        color = colors.outlineVariant.copy(alpha = .24f),
-                                    )
                                 }
                             }
                         },

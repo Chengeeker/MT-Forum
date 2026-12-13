@@ -16,8 +16,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -68,17 +66,7 @@ fun BrowserDialog(url: String, onAuthenticated: (() -> Unit)? = null, onClose: (
                             Brush.verticalGradient(
                                 listOf(barColor.copy(alpha = .95f), barColor.copy(alpha = .45f))
                             )
-                        )
-                        .drawWithContent {
-                            drawContent()
-                            val stroke = .5.dp.toPx()
-                            drawLine(
-                                colors.outlineVariant.copy(alpha = .24f),
-                                Offset(0f, size.height - stroke / 2),
-                                Offset(size.width, size.height - stroke / 2),
-                                stroke,
-                            )
-                        },
+                        ),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(onClick = onClose, modifier = Modifier.width(56.dp)) {
