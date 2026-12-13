@@ -449,10 +449,10 @@ fun AppearanceSettings(state: ForumState, modifier: Modifier) {
                     state,
                     "liquidGlass",
                     "使用液态玻璃效果",
-                    "控制液态玻璃控件；当前应用于悬浮底栏",
+                    "适用于顶栏、帖子菜单和悬浮底栏",
                     Icons.Rounded.BlurOn,
                 )
-                if(settings.bool("liquidGlass") && settings.bool("floatingNavigation")) NavigationGlassChoice(settings.bool("translucentNavigationGlass"), hapticsEnabled = settings.bool("haptics")) { state.persistSettings(mapOf("translucentNavigationGlass" to it)) }
+                if(settings.bool("liquidGlass")) NavigationGlassChoice(settings.bool("translucentNavigationGlass"), hapticsEnabled = settings.bool("haptics")) { state.persistSettings(mapOf("translucentNavigationGlass" to it)) }
             }
         }
         item { AppearanceSection("手势与动效") { SettingSwitch(state, "feedImmersion", "时间线沉浸模式", "向下浏览时收起顶栏和底栏，反向滑动时恢复", Icons.Rounded.Swipe) } }
