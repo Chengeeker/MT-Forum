@@ -279,7 +279,7 @@ fun HomePage(
             }
     }
     LazyColumn(
-        modifier,
+        modifier.smoothFeedTail(scroll),
         state = scroll,
         contentPadding =
             PaddingValues(
