@@ -5,6 +5,7 @@ import dev.chengeeker.glass.currentGlass
 import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.SurfaceTexture
+import android.graphics.drawable.BitmapDrawable
 import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
@@ -19,6 +20,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateOffsetAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,6 +44,13 @@ import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.geometry.lerp
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -51,6 +60,8 @@ import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -198,28 +209,46 @@ fun GalleryDialog(
     var zoomed by remember { mutableStateOf(false) }
     val transition = remember { androidx.compose.animation.core.Animatable(0f) }
     var closing by remember { mutableStateOf(false) }
-    var viewportSize by remember { mutableStateOf(Size.Zero) }
-    var heroImage by remember { mutableStateOf(Size(1f, 1f)) }
+    val origin = selection.source
+    var anchor by remember { mutableStateOf(origin?.anchor()) }
+    var flightImage by remember { mutableStateOf(origin?.bitmap) }
+    var fullImage by remember { mutableStateOf<ImageBitmap?>(null) }
+    var pageTransform by remember { mutableStateOf(ImageTransform()) }
+    var flightTransform by remember { mutableStateOf(ImageTransform()) }
+    var screenOrigin by remember { mutableStateOf(Offset.Unspecified) }
+    val active = anchor?.takeIf {
+        flightImage != null && pager.currentPage == selection.index && screenOrigin.isSpecified &&
+            (closing || transition.value < 1f)
+    }
+    DisposableEffect(origin, active) {
+        if (origin != null) origin.cover = active
+        onDispose { if (origin != null && origin.cover === active) origin.cover = null }
+    }
     val reduced =
         android.provider.Settings.Global.getFloat(
             context.contentResolver,
             android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
             1f,
         ) == 0f
-    LaunchedEffect(Unit) {
-        transition.animateTo(
-            1f,
-            tween(if (reduced) 0 else 330, easing = CubicBezierEasing(.33f, 1f, .68f, 1f)),
-        )
+    LaunchedEffect(closing) {
+        if (closing) {
+            transition.animateTo(0f, tween(if (reduced) 0 else 200))
+            if (closing) onClose()
+        } else {
+            transition.animateTo(
+                1f,
+                tween(if (reduced) 0 else 330, easing = CubicBezierEasing(.33f, 1f, .68f, 1f)),
+            )
+        }
     }
     fun close() {
-        if (!closing) {
-            closing = true
-            scope.launch {
-                transition.animateTo(0f, tween(if (reduced) 0 else 200))
-                onClose()
-            }
+        if (closing) return
+        if (transition.value >= 1f || anchor == null) {
+            anchor = origin?.anchor()?.takeIf { pager.currentPage == selection.index }
+            flightImage = fullImage ?: origin?.bitmap
+            flightTransform = pageTransform
         }
+        closing = true
     }
     val backdrop = rememberBackdrop(Color.Black)
     Dialog(
@@ -232,16 +261,25 @@ fun GalleryDialog(
         CompositionLocalProvider(LocalBackdrop provides backdrop) {
             Box(
                 Modifier.fillMaxSize()
-                    .onSizeChanged { viewportSize = Size(it.width.toFloat(), it.height.toFloat()) }
+                    .onGloballyPositioned { screenOrigin = it.positionOnScreen() }
                     .background(Color.Black.copy(alpha = transition.value))
+                    .then(if (closing && active != null) Modifier.pointerInput(active, screenOrigin) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(false, PointerEventPass.Initial)
+                            if (active.visible.contains(down.position + screenOrigin)) {
+                                down.consume()
+                                closing = false
+                            }
+                        }
+                    } else Modifier)
             ) {
                 Box {
                     HorizontalPager(
                         pager,
-                        userScrollEnabled = !zoomed,
+                        userScrollEnabled = !zoomed && !closing && transition.value == 1f,
                         modifier =
                             Modifier.fillMaxSize()
-                                .graphicsLayer { alpha = if (transition.value == 1f) 1f else 0f }
+                                .graphicsLayer { alpha = if (active != null) 0f else transition.value }
                                 .captureBackdrop(backdrop),
                     ) { index ->
                         var transform by
@@ -256,6 +294,9 @@ fun GalleryDialog(
                             zoomed = false
                         }
                         DisposableEffect(Unit) { onDispose { animation?.cancel() } }
+                        SideEffect {
+                            if (!closing && index == selection.index) pageTransform = transform
+                        }
                         Box(
                             Modifier.fillMaxSize()
                                 .onSizeChanged {
@@ -373,7 +414,9 @@ fun GalleryDialog(
                                                 result.result.drawable.intrinsicHeight.toFloat(),
                                             )
                                         failed = false
-                                        if (index == selection.index) heroImage = image
+                                        if (index == selection.index) {
+                                            fullImage = (result.result.drawable as? BitmapDrawable)?.bitmap?.asImageBitmap()
+                                        }
                                     },
                                     onError = { failed = true },
                                 )
@@ -389,48 +432,24 @@ fun GalleryDialog(
                                 )
                         }
                     }
-                    if (transition.value < 1f && viewportSize.width > 0) {
-                        val source =
-                            selection.bounds?.takeIf { pager.currentPage == selection.index }
-                                ?: Rect(Offset.Zero, viewportSize)
-                        val scale =
-                            min(
-                                viewportSize.width / heroImage.width,
-                                viewportSize.height / heroImage.height,
-                            )
-                        val target = Size(heroImage.width * scale, heroImage.height * scale)
-                        val end =
-                            Rect(
-                                Offset(
-                                    (viewportSize.width - target.width) / 2,
-                                    (viewportSize.height - target.height) / 2,
-                                ),
-                                target,
-                            )
-                        val p = transition.value
-                        val rect =
-                            Rect(
-                                source.left + (end.left - source.left) * p,
-                                source.top + (end.top - source.top) * p,
-                                source.right + (end.right - source.right) * p,
-                                source.bottom + (end.bottom - source.bottom) * p,
-                            )
-                        val density = LocalDensity.current
-                        AsyncImage(
-                            images[pager.currentPage],
-                            null,
-                            Modifier.offset {
-                                    androidx.compose.ui.unit.IntOffset(
-                                        rect.left.toInt(),
-                                        rect.top.toInt(),
-                                    )
+                    val bitmap = flightImage
+                    if (active != null && bitmap != null) {
+                        Canvas(Modifier.fillMaxSize()) {
+                            val screen = Rect(screenOrigin, size)
+                            val pixels = Size(bitmap.width.toFloat(), bitmap.height.toFloat())
+                            val start = galleryFit(active.bounds, pixels)
+                            val end = galleryFit(screen, pixels, flightTransform)
+                            val t = transition.value
+                            val plane = lerp(start, end, t).translate(-screenOrigin)
+                            val clip = active.clipTo(end.intersect(screen), t).translate(-screenOrigin)
+                            if (!clip.isEmpty) clipRect(clip.left, clip.top, clip.right, clip.bottom) {
+                                translate(plane.left, plane.top) {
+                                    scale(plane.width / pixels.width, plane.height / pixels.height, Offset.Zero) {
+                                        drawImage(bitmap)
+                                    }
                                 }
-                                .size(
-                                    with(density) { rect.width.toDp() },
-                                    with(density) { rect.height.toDp() },
-                                ),
-                            contentScale = ContentScale.Fit,
-                        )
+                            }
+                        }
                     }
                     if (!closing || !state.settings.bool("liquidGlass"))
                         Row(

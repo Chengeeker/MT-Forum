@@ -950,9 +950,10 @@ fun NativePage(
                                             }
                                         },
                                         { anchor ->
-                                            val i = post.images.indexOf(anchor.url).coerceAtLeast(0)
+                                            val i = post.images.indexOf(anchor.url)
                                             images(
-                                                GallerySelection(post.images, i, anchor.bounds),
+                                                if (i < 0) GallerySelection(listOf(anchor.url), source = anchor.source)
+                                                else GallerySelection(post.images, i, anchor.source),
                                                 post.author,
                                             )
                                         },

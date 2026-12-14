@@ -10,11 +10,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Rect
+import android.graphics.drawable.BitmapDrawable
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -35,9 +34,9 @@ data class ArticlePart(
     val original: String? = null,
 )
 
-data class GallerySelection(val images: List<String>, val index: Int = 0, val bounds: Rect? = null)
+class GallerySelection(val images: List<String>, val index: Int = 0, val source: GalleryOrigin? = null)
 
-data class ImageAnchor(val url: String, val bounds: Rect?)
+data class ImageAnchor(val url: String, val source: GalleryOrigin)
 
 fun articleParts(html: String): List<ArticlePart> {
     val doc = Jsoup.parseBodyFragment(html)
@@ -232,7 +231,7 @@ fun ArticleBody(
                 var source by remember(part) { mutableStateOf(part.value) }
                 var intrinsic by remember(part) { mutableStateOf(Size.Zero) }
                 var failed by remember(part) { mutableStateOf(false) }
-                var bounds by remember { mutableStateOf<Rect?>(null) }
+                val origin = remember(part) { GalleryOrigin() }
                 val configuration = LocalConfiguration.current
                 val density = LocalDensity.current.density
                 BoxWithConstraints {
@@ -263,7 +262,7 @@ fun ArticleBody(
                         )
                     val action =
                         Modifier.clickable {
-                            images?.invoke(ImageAnchor(original, bounds)) ?: open(original)
+                            images?.invoke(ImageAnchor(original, origin)) ?: open(original)
                         }
                     if (failed)
                         Box(action.padding(20.dp)) { Icon(Icons.Outlined.BrokenImage, "图片加载失败") }
@@ -271,7 +270,7 @@ fun ArticleBody(
                         Box(
                             action
                                 .size(dimensions.width.dp, dimensions.height.dp)
-                                .onGloballyPositioned { bounds = it.boundsInWindow() },
+                                .gallerySource(origin),
                             contentAlignment = Alignment.Center,
                         ) {
                             AsyncImage(
@@ -281,6 +280,7 @@ fun ArticleBody(
                                 contentScale = ContentScale.Fit,
                                 onSuccess = { result ->
                                     val d = result.result.drawable
+                                    origin.bitmap = (d as? BitmapDrawable)?.bitmap?.asImageBitmap()
                                     if (d.intrinsicWidth > 0 && d.intrinsicHeight > 0)
                                         intrinsic =
                                             Size(

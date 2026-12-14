@@ -11,8 +11,8 @@ android {
         applicationId = "bbs.binmt.cc"
         minSdk = 24
         targetSdk = 36
-        versionCode = 82
-        versionName = "1.6.30"
+        versionCode = 83
+        versionName = "1.6.31"
         ndk { abiFilters += "arm64-v8a" }
     }
     signingConfigs {
