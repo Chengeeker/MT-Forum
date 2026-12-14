@@ -73,14 +73,15 @@ fun RootPages(
                     if (index == pager.currentPage) Modifier else Modifier.clearAndSetSemantics {}
                 )
         when (tabs[index]) {
-            0 ->
+            0 -> ForumRefresh(state, content, tab = 0) {
                 HomePage(
                     state,
-                    content,
+                    Modifier.fillMaxSize(),
                     scrolls.getOrPut("home") { lucentListState() },
                     open,
                     state.tabPage(0),
                 )
+            }
             1 -> DiscoverPage(state, content, open) { state.show("search") }
             4 -> MyPage(state, content, open)
             else ->
@@ -96,10 +97,10 @@ fun RootPages(
                         Spacer(Modifier.height(16.dp))
                         Button(onClick = { state.show("login") }) { Text("登录 / 注册") }
                     }
-                else
+                else ForumRefresh(state, content, tab = 3) {
                     NativePage(
                         state,
-                        content,
+                        Modifier.fillMaxSize(),
                         scrolls.getOrPut("messages") { LazyListState() },
                         open,
                         website,
@@ -109,6 +110,7 @@ fun RootPages(
                         state.tabPage(3),
                         state.tabUrl(3),
                     )
+                }
         }
     }
     if (state.composeBoardOpen)

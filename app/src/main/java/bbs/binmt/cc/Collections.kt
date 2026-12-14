@@ -190,7 +190,7 @@ internal fun MyPostsPage(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            if (state.busy || fetching) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (!state.refreshing && (state.busy || fetching)) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (state.error.isNotEmpty())
                 FailurePanel(state.error) { state.replace(state.currentUrl) }
             if (page != null && rows.isEmpty() && !state.busy)
@@ -292,7 +292,7 @@ fun FavoritesPage(
             ),
     ) {
         item {
-            if (state.busy || fetching) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (!state.refreshing && (state.busy || fetching)) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (state.error.isNotEmpty())
                 FailurePanel(state.error) { state.replace(state.currentUrl) }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

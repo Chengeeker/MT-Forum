@@ -520,7 +520,7 @@ fun NativePage(
                     (1 +
                             index +
                             (if (page!!.notice.isNotEmpty()) 1 else 0) +
-                            (if (state.busy) 1 else 0) +
+                            (if (state.busy && !state.refreshing) 1 else 0) +
                             (if (state.error.isNotEmpty()) 1 else 0))
                         .coerceAtMost(scroll.layoutInfo.totalItemsCount - 1)
                         .coerceAtLeast(0)
@@ -570,7 +570,7 @@ fun NativePage(
             ),
         verticalArrangement = Arrangement.spacedBy(if (thread || board != null) 0.dp else 12.dp),
     ) {
-        if (state.busy) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+        if (state.busy && !state.refreshing) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         if (state.error.isNotEmpty())
             item { FailurePanel(state.error) { state.load(url, push = false) } }
         if (page != null) {

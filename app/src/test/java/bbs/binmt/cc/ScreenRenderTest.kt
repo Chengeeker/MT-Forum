@@ -60,6 +60,38 @@ class ScreenRenderTest {
     }
 
     @Test
+    fun homePullMovesOnlyTheSelectedForumPage() {
+        activity = org.robolectric.Robolectric.buildActivity(
+            androidx.activity.ComponentActivity::class.java
+        ).setup().get()
+        // Requests are disabled. Leave the manual refresh pending until the test switches tabs.
+        val state = ForumState(activity.application, false)
+        activity.setContent { ForumApp(state) }
+        val entry = compose.onNodeWithText("版规")
+        val top = entry.getUnclippedBoundsInRoot().top
+        val title = compose.onNodeWithText("MT论坛")
+        val titleTop = title.getUnclippedBoundsInRoot().top
+        compose.mainClock.autoAdvance = false
+        try {
+            entry.performTouchInput {
+                down(center)
+                repeat(6) { moveBy(Offset(0f, 50f)) }
+                up()
+            }
+            compose.mainClock.advanceTimeBy(600)
+            org.junit.Assert.assertTrue(state.refreshing)
+            org.junit.Assert.assertEquals(top.value + 70f, entry.getUnclippedBoundsInRoot().top.value, 2f)
+            org.junit.Assert.assertEquals(titleTop, title.getUnclippedBoundsInRoot().top)
+            compose.runOnUiThread { state.selectTab(1, withFeedback = false) }
+            compose.mainClock.advanceTimeBy(700)
+            org.junit.Assert.assertFalse(state.refreshing)
+            compose.onNodeWithText("正在刷新...").assertDoesNotExist()
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test
     fun backPreviewRendersTheActualDestinationBeforeCommit() {
         activity =
             org.robolectric.Robolectric.buildActivity(
