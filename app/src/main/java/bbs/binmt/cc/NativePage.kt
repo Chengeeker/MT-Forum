@@ -552,7 +552,8 @@ fun NativePage(
             }
     }
     LazyColumn(
-        modifier,
+        if (!thread && (board != null || query(url, "mod") == "guide")) modifier.smoothFeedTail(scroll)
+        else modifier,
         state = scroll,
         contentPadding =
             PaddingValues(

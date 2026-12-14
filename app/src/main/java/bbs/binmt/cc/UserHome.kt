@@ -325,7 +325,7 @@ fun UserHomePage(
     }
     Column(modifier) {
         LazyColumn(
-            Modifier.fillMaxSize(),
+            Modifier.fillMaxSize().then(if (section == "thread") Modifier.smoothFeedTail(scroll) else Modifier),
             state = scroll,
             contentPadding =
                 PaddingValues(

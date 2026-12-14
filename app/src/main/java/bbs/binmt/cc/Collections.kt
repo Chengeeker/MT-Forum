@@ -178,7 +178,7 @@ internal fun MyPostsPage(
         }
     val (shown, fetching) = collectionLinks(rows, state, scroll, prepare = type == "thread")
     LazyColumn(
-        modifier,
+        modifier.smoothFeedTail(scroll),
         state = scroll,
         contentPadding =
             PaddingValues(
@@ -281,7 +281,7 @@ fun FavoritesPage(
     var confirm by remember { mutableStateOf(false) }
     val form = page?.forms?.firstOrNull { it.fields.any { f -> f.name == "favorite[]" } }
     LazyColumn(
-        modifier,
+        modifier.smoothFeedTail(scroll),
         state = scroll,
         contentPadding =
             PaddingValues(
@@ -364,7 +364,7 @@ fun HistoryPage(state: ForumState, modifier: Modifier, open: (String) -> Unit) {
     val scroll = rememberLucentListState()
     val (shown, fetching) = collectionLinks(state.history, state, scroll)
     LazyColumn(
-        modifier,
+        modifier.smoothFeedTail(scroll),
         state = scroll,
         contentPadding =
             PaddingValues(
