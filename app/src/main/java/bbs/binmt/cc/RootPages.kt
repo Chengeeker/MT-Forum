@@ -77,7 +77,7 @@ fun RootPages(
                 HomePage(
                     state,
                     content,
-                    scrolls.getOrPut("home") { LazyListState() },
+                    scrolls.getOrPut("home") { lucentListState() },
                     open,
                     state.tabPage(0),
                 )

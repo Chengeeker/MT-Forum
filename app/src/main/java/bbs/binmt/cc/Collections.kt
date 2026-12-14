@@ -361,7 +361,7 @@ fun HistoryPage(state: ForumState, modifier: Modifier, open: (String) -> Unit) {
         }
         return
     }
-    val scroll = rememberLazyListState()
+    val scroll = rememberLucentListState()
     val (shown, fetching) = collectionLinks(state.history, state, scroll)
     LazyColumn(
         modifier,
