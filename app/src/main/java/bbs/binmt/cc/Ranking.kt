@@ -107,7 +107,7 @@ fun RankingPage(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item {
-                if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (state.busy && !state.refreshing) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (state.error.isNotEmpty())
                     FailurePanel(state.error) { state.replace(state.currentUrl) }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
