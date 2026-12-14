@@ -41,6 +41,7 @@ import kotlinx.coroutines.withContext
 class Backdrop(val layer: GraphicsLayer, val background: Color) {
     var origin = Offset.Zero
     var coordinates: LayoutCoordinates? = null
+    internal var galleryHeader: LayoutCoordinates? = null
     var revision = 0L
         private set
 

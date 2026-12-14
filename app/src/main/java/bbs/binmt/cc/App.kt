@@ -220,7 +220,7 @@ fun ForumApp(state: ForumState) {
                             val enabled = state.settings.bool("liquidGlass")
                             val glass = readingHeaderGlass(backdrop.layer, { backdrop.origin }, pageBackground,
                                 enabled, state.settings.bool("translucentNavigationGlass"))
-                            Box(Modifier.readingSlide(readingBars, top = true)) {
+                            Box(Modifier.readingSlide(readingBars, top = true).galleryHeader()) {
                                 if (glass == null) FrostedBackdrop(Modifier.matchParentSize(), dark,
                                     blurDp = if (enabled) currentGlass()?.blur ?: 20f else 20f)
                                 else Box(Modifier.matchParentSize().then(glass))
@@ -574,7 +574,13 @@ fun ForumApp(state: ForumState) {
                         state.checkSession()
                     }
                 }
-                media?.let { GalleryDialog(it, state, mediaAuthor) { media = null } }
+                media?.let { selection ->
+                    key(selection) {
+                        GalleryDialog(selection, state, mediaAuthor) {
+                            if (media === selection) media = null
+                        }
+                    }
+                }
                 video?.let { VideoDialog(it, state, mediaAuthor) { video = null } }
                 if (clearHistory)
                     OriginalAlertDialog(
