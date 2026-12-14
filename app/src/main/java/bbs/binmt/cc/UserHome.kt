@@ -311,7 +311,7 @@ fun UserHomePage(
         if (data.account == null) profile()
         if (data.contents[data.section] == null) load(data.section)
     }
-    val scroll = data.scrolls.getOrPut(data.section) { LazyListState() }
+    val scroll = data.scrolls.getOrPut(data.section) { lucentListState() }
     val section = data.section
     val content = data.contents[section]
     LaunchedEffect(scroll, section, content?.next) {

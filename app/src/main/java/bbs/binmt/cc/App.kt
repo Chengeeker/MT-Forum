@@ -527,7 +527,7 @@ fun ForumApp(state: ForumState) {
                                                         state,
                                                         content,
                                                         scrolls.getOrPut(state.currentUrl) {
-                                                            LazyListState()
+                                                            lucentListState()
                                                         },
                                                         open,
                                                         { browser = it },
