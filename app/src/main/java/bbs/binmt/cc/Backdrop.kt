@@ -136,7 +136,7 @@ internal fun FrostedBackdrop(modifier: Modifier, dark: Boolean, blurDp: Float = 
                 drawLayer(backdrop.layer)
             }
         }
-        blurred.renderEffect = BlurEffect(sigma, sigma, TileMode.Clamp)
+        blurred.renderEffect = if (sigma > 0f) BlurEffect(sigma, sigma, TileMode.Clamp) else null
         clipRect { translate(-margin.toFloat(), -margin.toFloat()) { drawLayer(blurred) } }
     }
 }

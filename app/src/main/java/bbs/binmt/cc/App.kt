@@ -1,5 +1,6 @@
 package bbs.binmt.cc
 
+import dev.chengeeker.glass.currentGlass
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -216,10 +217,12 @@ fun ForumApp(state: ForumState) {
                         containerColor = pageBackground,
                         contentColor = colors.onSurface,
                         topBar = {
+                            val enabled = state.settings.bool("liquidGlass")
                             val glass = readingHeaderGlass(backdrop.layer, { backdrop.origin }, pageBackground,
-                                state.settings.bool("liquidGlass"), state.settings.bool("translucentNavigationGlass"))
+                                enabled, state.settings.bool("translucentNavigationGlass"))
                             Box(Modifier.readingSlide(readingBars, top = true)) {
-                                if (glass == null) FrostedBackdrop(Modifier.matchParentSize(), dark)
+                                if (glass == null) FrostedBackdrop(Modifier.matchParentSize(), dark,
+                                    blurDp = if (enabled) currentGlass()?.blur ?: 20f else 20f)
                                 else Box(Modifier.matchParentSize().then(glass))
                                 Column(
                                     if (glass != null) Modifier else Modifier.background(pageBackground.copy(alpha = .45f))

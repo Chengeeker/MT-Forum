@@ -1,5 +1,7 @@
 package bbs.binmt.cc
 
+import dev.chengeeker.glass.controlLens
+import dev.chengeeker.glass.currentGlass
 import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.SurfaceTexture
@@ -680,7 +682,12 @@ internal fun GalleryButton(
                     (touch.x - 24 - shift.x) / scale.x + 24,
                     (touch.y - 24 - shift.y) / scale.y + 24,
                 )
-            GlassBackdrop(
+            val custom = currentGlass()
+            val backdrop = LocalBackdrop.current
+            if (custom != null && backdrop != null) {
+                val page = remember(backdrop) { NavigationBackdrop(backdrop.layer, { backdrop.origin }, Color.Black) }
+                Box(Modifier.matchParentSize().controlLens(custom, page, Color(0x66000000)))
+            } else GlassBackdrop(
                 Modifier.matchParentSize(),
                 GlassRenderer.Parameters(
                     density,
