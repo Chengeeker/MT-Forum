@@ -131,7 +131,7 @@ fun rememberRouteMotion(): RouteMotion {
 }
 
 @Composable
-fun RouteMotionHost(motion: RouteMotion, content: @Composable (Modifier) -> Unit) {
+fun RouteMotionHost(motion: RouteMotion, split: Boolean = false, content: @Composable (Modifier) -> Unit) {
     val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
     Box(Modifier.fillMaxSize()) {
         if (!motion.reverse)
@@ -142,7 +142,7 @@ fun RouteMotionHost(motion: RouteMotion, content: @Composable (Modifier) -> Unit
             Modifier.onSizeChanged { motion.width = it.width }
                 .graphicsLayer {
                     translationX =
-                        if (motion.previous != null && !motion.reverse)
+                        if (motion.previous != null && !motion.reverse && !split)
                             (1 - motion.progress.value) * motion.width * direction
                         else 0f
                 }
