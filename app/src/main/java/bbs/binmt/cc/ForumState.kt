@@ -93,7 +93,10 @@ constructor(application: Application, startRequests: Boolean = true) :
     var pendingAction by mutableStateOf<(() -> Unit)?>(null)
     var currentUrl by mutableStateOf("$ORIGIN/")
 
-    private data class Route(val page: Page?, val url: String, val screen: String)
+    private data class Route(
+        val page: Page?, val url: String, val screen: String,
+        val recent: List<Link> = emptyList(),
+    )
 
     private val stack = mutableStateListOf<Route>()
     private val tabs = mutableMapOf<Int, Pair<Page?, String>>()
@@ -159,7 +162,58 @@ constructor(application: Application, startRequests: Boolean = true) :
         guard?.invoke(motion, run) ?: run()
     }
 
-    private fun route() = Route(page, currentUrl, screen)
+    private fun route() = Route(page, currentUrl, screen, if (screen == "history") history else emptyList())
+
+    // Only the immediate parent may provide a list. A link from inside a post
+    // retains its own history and is never treated as a sibling selection.
+    internal fun readingSource(): ReadingSource? {
+        if (screen != "home" || backPreview != null || !readOnlyPage(currentUrl)) return null
+        val tid = page?.resolvedThreadId ?: threadId(currentUrl) ?: return null
+        val previous = stack.lastOrNull() ?: return null
+        if (previous.screen == "history") return ReadingSource(
+            "history", "浏览历史", tid, null, previous.recent,
+        )
+        val source = previous.page ?: return null
+        if (previous.screen != "home" || source.posts.isNotEmpty() || source.resolvedThreadId != null)
+            return null
+        if (source.links.isEmpty() && source.hot.isEmpty() && source.latest.isEmpty()) return null
+        return ReadingSource(previous.url, source.title.ifBlank { "帖子列表" }, tid, source)
+    }
+
+    internal fun selectReadingThread(url: String) {
+        val next = threadId(url) ?: return
+        val source = readingSource() ?: return
+        if (source.selected == next || !readOnlyPage(url)) return
+        navigate(0, {
+            if (readingSource()?.url == source.url) {
+                page = null
+                refreshing = false
+                loadNow(url, push = false, append = false, fields = null)
+            }
+        })
+    }
+
+    // Keep pagination and refresh away from the active thread's request and
+    // guard against late responses after back navigation or account changes.
+    internal suspend fun loadReadingSource(source: ReadingSource, append: Boolean) {
+        val parent = stack.lastOrNull() ?: return
+        val old = source.page ?: return
+        if (parent.page !== old || parent.url != source.url) return
+        val target = if (append) old.next ?: return else source.url
+        if (!readOnlyPage(target)) return
+        val result = client.load(target)
+        check(!result.requiresLogin && result.posts.isEmpty()) { "请返回列表刷新后重试" }
+        val updated = when {
+            append -> {
+                val links = (old.links + result.links).distinctBy { threadId(it.url) ?: it.url }
+                old.copy(links = links, next = result.next?.takeUnless { it == target || links.size == old.links.size })
+            }
+            source.url.trimEnd('/') == ORIGIN -> loadHomeLatest(result, old.links) { client.load(it) }.first
+            else -> result
+        }
+        if (stack.lastOrNull() === parent && auth == authCookie())
+            stack[stack.lastIndex] = parent.copy(page = updated)
+    }
 
     private var backPreview by mutableStateOf<Route?>(null)
 
@@ -378,6 +432,19 @@ constructor(application: Application, startRequests: Boolean = true) :
     }
 
     private fun selectTabNow(index: Int) {
+        if (readingSource() != null) {
+            // Never save the right-hand post as the tab's home page.
+            val home = stack.first()
+            request?.cancel()
+            generation++
+            busy = false
+            refreshing = false
+            error = ""
+            page = home.page
+            currentUrl = home.url
+            screen = home.screen
+            stack.clear()
+        }
         if (index == 2) {
             composeBoardOpen = true
             return

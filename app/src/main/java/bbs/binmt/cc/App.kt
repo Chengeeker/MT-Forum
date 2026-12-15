@@ -17,6 +17,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.AbsoluteAlignment
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -211,9 +214,23 @@ fun ForumApp(state: ForumState) {
                             else state.page?.title ?: "MT论坛"
                     }
                 val readingBars = rememberReadingBars(state.currentUrl, state.settings.bool("feedImmersion") && (root && state.tab == 0 || firstPost != null))
-                RouteMotionHost(motion) { motionModifier ->
+                val panes = currentReadingPanes()
+                val source = if (panes != null) state.readingSource() else null
+                RouteMotionHost(motion, split = source != null) { motionModifier ->
+                    Box(motionModifier.fillMaxSize().background(pageBackground)) {
+                    val article = if (panes != null && source != null) {
+                        val safe = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                        val expansion = { if (motion.previous != null && !motion.reverse) 1f - motion.progress.value else 0f }
+                        ReadingSourcePanel(
+                            state, source, scrolls.getOrPut("reading:" + source.url) { lucentListState() },
+                            pageBackground, Modifier.align(AbsoluteAlignment.TopLeft).then(safe)
+                                .readingWidth(panes.list, expansion).fillMaxHeight().clipToBounds(), open,
+                        )
+                        Modifier.align(AbsoluteAlignment.TopRight).then(safe).width(panes.detail).fillMaxHeight()
+                            .clipToBounds().graphicsLayer { translationX = size.width * expansion() }
+                    } else Modifier.fillMaxSize()
                     Scaffold(
-                        modifier = motionModifier,
+                        modifier = article,
                         containerColor = pageBackground,
                         contentColor = colors.onSurface,
                         topBar = {
@@ -474,7 +491,7 @@ fun ForumApp(state: ForumState) {
                                     .captureBackdrop(backdrop).readingScroll(readingBars),
                                 contentAlignment = Alignment.TopCenter,
                             ) {
-                                val content = Modifier.widthIn(max = 1000.dp).fillMaxSize()
+                                val content = Modifier.widthIn(max = if (source != null) 720.dp else 1000.dp).fillMaxSize()
                                 savedRoutes.SaveableStateProvider(
                                     if (root) "root" else state.screen + ":" + state.currentUrl
                                 ) {
@@ -550,6 +567,7 @@ fun ForumApp(state: ForumState) {
                                 }
                             }
                         }
+                    }
                     }
                 }
                 if (about) AboutDialog({ about = false }, open)
