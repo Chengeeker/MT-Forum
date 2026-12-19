@@ -138,6 +138,7 @@ fun SettingSwitch(
 
 @Composable
 fun SettingsHub(state: ForumState, modifier: Modifier, about: () -> Unit) {
+    val appInfo = dev.chengeeker.appinfo.rememberAppInfo()
     var logout by remember { mutableStateOf(false) }
     LazyColumn(
         modifier,
@@ -223,15 +224,10 @@ fun SettingsHub(state: ForumState, modifier: Modifier, about: () -> Unit) {
         item {
             Heading("关于与支持")
             Section {
-                PreferenceRow(
-                    "关于应用",
-                    "版本 ${BuildConfig.VERSION_NAME}",
-                    Icons.Outlined.Info,
-                    onClick = {
-                        state.haptic()
-                        about()
-                    },
-                )
+                PreferenceRow("检查更新", icon = Icons.Outlined.SystemUpdate, onClick = { state.haptic(); appInfo.check() })
+                PreferenceRow("关于应用", "版本 ${BuildConfig.VERSION_NAME}", Icons.Outlined.Info, onClick = { state.haptic(); about() })
+                PreferenceRow("开放源代码许可", icon = Icons.Outlined.Description, onClick = { state.haptic(); appInfo.licenses() })
+                PreferenceRow("隐私政策", icon = Icons.Outlined.PrivacyTip, onClick = { state.haptic(); appInfo.privacy() })
             }
         }
     }
