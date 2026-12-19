@@ -570,7 +570,7 @@ fun ForumApp(state: ForumState) {
                     }
                     }
                 }
-                if (about) AboutDialog({ about = false }, open)
+                if (about) AboutDialog({ about = false }, open) { state.haptic() }
                 state.pendingAction?.let { action ->
                     ConfirmDialog("确认操作？", "此操作将修改论坛数据。", { state.pendingAction = null }) {
                         state.pendingAction = null

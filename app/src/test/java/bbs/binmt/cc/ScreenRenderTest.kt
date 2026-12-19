@@ -782,13 +782,21 @@ class ScreenRenderTest {
                 )
                 .setup()
                 .get()
-        activity.setContent { androidx.compose.material3.MaterialTheme { AboutDialog({}, {}) } }
+        var pulses = 0
+        activity.setContent {
+            androidx.compose.material3.MaterialTheme { AboutDialog({}, {}) { pulses++ } }
+        }
         compose.onNodeWithContentDescription("MT论坛应用图标").assertIsDisplayed()
         capture("about-bundled-icon")
+        compose.onNodeWithText("GitHub 开源地址").performClick()
         compose.onNodeWithText("我知道了").assertExists()
         compose.onNodeWithText("开源许可").performClick()
         compose.onNodeWithText("Review").performClick()
         compose.onNodeWithText("MIT License", substring = true).assertExists()
+        compose.onNodeWithContentDescription("返回").performClick()
+        compose.onNodeWithContentDescription("返回").performClick()
+        compose.onNodeWithText("我知道了").performClick()
+        compose.runOnIdle { org.junit.Assert.assertEquals(6, pulses) }
     }
 
     @Test
