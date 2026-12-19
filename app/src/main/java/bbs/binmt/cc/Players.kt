@@ -503,23 +503,23 @@ fun GalleryDialog(
                             }
                         }
                     if (images.size > 1 && !closing && transition.value == 1f)
-                        BoxWithConstraints(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(bottom = 32.dp)) {
-                            val cell = maxWidth * .16f
-                            HorizontalPager(thumbs, Modifier.fillMaxWidth().height(64.dp), pageSize = PageSize.Fixed(cell),
-                                contentPadding = PaddingValues(horizontal = (maxWidth - cell) / 2),
+                        GalleryFilmstrip(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(bottom = 32.dp)) { cell, _, padding, stripScale ->
+                            val decodeSize = maxOf(160, with(LocalDensity.current) { cell.roundToPx() })
+                            HorizontalPager(thumbs, Modifier.fillMaxSize(), pageSize = PageSize.Fixed(cell),
+                                contentPadding = padding,
                                 flingBehavior = rememberGalleryThumbnailFling(thumbs), overscrollEffect = null) { index ->
                                 val selected = pager.currentPage == index
-                                val outline = RoundedCornerShape(8.dp)
-                                Box(Modifier.fillMaxSize().padding(horizontal = 3.dp, vertical = 2.dp)
-                                    .clip(outline).border(2.dp, if (selected) Color.White else Color.Transparent, outline)
+                                val outline = RoundedCornerShape(8.dp * stripScale)
+                                Box(Modifier.fillMaxSize().padding(horizontal = 3.dp * stripScale, vertical = 2.dp * stripScale)
+                                    .clip(outline).border(2.dp * stripScale, if (selected) Color.White else Color.Transparent, outline)
                                     .semantics { this.selected = selected }
                                     .clickable(interactionSource = null, indication = null) {
                                         state.haptic()
                                         reelDriving.value = false
                                         pager.requestScrollToPage(index)
                                         thumbs.requestScrollToPage(index)
-                                    }.padding(2.dp).clip(RoundedCornerShape(6.dp))) {
-                                    val request = remember(images[index]) { coil.request.ImageRequest.Builder(context).data(images[index]).size(160).build() }
+                                    }.padding(2.dp * stripScale).clip(RoundedCornerShape(6.dp * stripScale))) {
+                                    val request = remember(images[index], decodeSize) { coil.request.ImageRequest.Builder(context).data(images[index]).size(decodeSize).build() }
                                     AsyncImage(request, "第 ${index + 1} 张图片", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                     if (!selected) Box(Modifier.matchParentSize().background(Color.White.copy(alpha = .5f)))
                                 }
