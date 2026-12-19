@@ -617,7 +617,7 @@ fun CacheSettings(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun AboutDialog(close: () -> Unit, open: (String) -> Unit) {
+fun AboutDialog(close: () -> Unit, open: (String) -> Unit, pulse: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     var licenses by remember { mutableStateOf(false) }
     androidx.compose.ui.window.Dialog(
@@ -690,7 +690,10 @@ fun AboutDialog(close: () -> Unit, open: (String) -> Unit) {
                         }
                     Spacer(Modifier.height(26.dp))
                     Surface(
-                        onClick = { open("https://github.com/Chengeeker/MT-Forum") },
+                        onClick = {
+                            pulse()
+                            open("https://github.com/Chengeeker/MT-Forum")
+                        },
                         shape = RoundedCornerShape(12.dp),
                         color = colors.surfaceContainerHighest.copy(alpha = .5f),
                         border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = .4f)),
@@ -729,9 +732,9 @@ fun AboutDialog(close: () -> Unit, open: (String) -> Unit) {
                     Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 ) {
-                    TextButton(onClick = { licenses = true }) { Text("开源许可") }
+                    TextButton(onClick = { pulse(); licenses = true }) { Text("开源许可") }
                     Button(
-                        onClick = close,
+                        onClick = { pulse(); close() },
                         shape = RoundedCornerShape(12.dp),
                         contentPadding = PaddingValues(horizontal = 24.dp, vertical = 10.dp),
                     ) {
@@ -741,11 +744,11 @@ fun AboutDialog(close: () -> Unit, open: (String) -> Unit) {
             }
         }
     }
-    if (licenses) LicensePage { licenses = false }
+    if (licenses) LicensePage(pulse) { licenses = false }
 }
 
 @Composable
-private fun LicensePage(close: () -> Unit) {
+private fun LicensePage(pulse: () -> Unit, close: () -> Unit) {
     val context = LocalContext.current
     val entries =
         listOf(
@@ -771,7 +774,10 @@ private fun LicensePage(close: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(
-                        onClick = { if (selected != null) selected = null else close() },
+                        onClick = {
+                            pulse()
+                            if (selected != null) selected = null else close()
+                        },
                         modifier = Modifier.width(56.dp),
                     ) {
                         Icon(
@@ -793,14 +799,14 @@ private fun LicensePage(close: () -> Unit) {
                         }
                     else {
                         Text("MT论坛", style = MaterialTheme.typography.headlineSmall)
-                        Text("1.6.16")
+                        Text("版本 ${BuildConfig.VERSION_NAME}（${BuildConfig.VERSION_CODE}）")
                         Text(
                             "第三方论坛客户端。论坛内容与图标归各自权利人所有。界面复用 Review 组件（MIT，© 2026 Chengeeker）。",
                             Modifier.padding(vertical = 16.dp),
                             style = MaterialTheme.typography.bodySmall,
                         )
                         entries.forEach { entry ->
-                            PreferenceRow(entry.first, onClick = { selected = entry })
+                            PreferenceRow(entry.first, onClick = { pulse(); selected = entry })
                         }
                     }
                 }
