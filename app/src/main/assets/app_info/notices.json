@@ -1,0 +1,52 @@
+[
+  {
+    "name": "AndroidX · Jetpack Compose · Material 3",
+    "license": "Apache-2.0",
+    "path": "app_info/apache-2.0.txt"
+  },
+  {
+    "name": "Kotlin · kotlinx.coroutines",
+    "license": "Apache-2.0",
+    "path": "app_info/apache-2.0.txt"
+  },
+  {
+    "name": "Coil",
+    "license": "Apache-2.0",
+    "path": "app_info/apache-2.0.txt"
+  },
+  {
+    "name": "jsoup 1.21.2",
+    "license": "MIT",
+    "path": "app_info/jsoup.txt"
+  },
+  {
+    "name": "Review",
+    "license": "MIT",
+    "path": "review-license.txt"
+  },
+  {
+    "name": "Backdrop · AndroidLiquidGlass",
+    "license": "Apache-2.0",
+    "path": "licenses/android-liquid-glass.txt"
+  },
+  {
+    "name": "Liquid Glass Android",
+    "license": "MIT",
+    "path": "licenses/liquid-glass-view.txt"
+  },
+  {
+    "name": "liquid_glass_widgets",
+    "license": "MIT",
+    "path": "liquid-glass-license.txt"
+  },
+  {
+    "name": "玻璃渲染组件",
+    "license": "上游署名与许可",
+    "path": "liquid-glass-third-party-notices.txt"
+  },
+  {
+    "name": "玻璃控件图标",
+    "license": "CC BY 4.0",
+    "path": "licenses/unified-glass-icons.txt"
+  }
+]
