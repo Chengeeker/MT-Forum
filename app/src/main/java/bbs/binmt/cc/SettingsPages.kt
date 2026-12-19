@@ -138,7 +138,7 @@ fun SettingSwitch(
 
 @Composable
 fun SettingsHub(state: ForumState, modifier: Modifier, about: () -> Unit) {
-    val appInfo = dev.chengeeker.appinfo.rememberAppInfo()
+    val appInfo = dev.chengeeker.appinfo.rememberAppInfo({ state.haptic() })
     var logout by remember { mutableStateOf(false) }
     LazyColumn(
         modifier,
