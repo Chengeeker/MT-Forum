@@ -25,7 +25,7 @@ jobs:
         with:
           packages: 'platforms;android-36 build-tools;37.0.0'
       - name: Build and lint Android Release
-          run: bash ./gradlew --no-daemon -PciUnsignedRelease=true :app:lintRelease :app:assembleRelease :app:testDebugUnitTest --tests '*ReleaseSelectionTest' --tests '*GalleryFilmstripSizeTest' --tests '*PostMenuGlassTest' --tests '*ScreenRenderTest.homePullMovesOnlyTheSelectedForumPage' --tests '*ScreenRenderTest.aboutRestoresOriginalActionsAndBundledLicenses' --tests '*ReadingRefreshTest' --tests '*FeedPrefetchTest' --tests '*FeedTailTest' --tests '*GlassStoreTest' --tests '*UnifiedGlassChoiceTest' --tests '*SyncedNavigationGlassTest.composeBackdropSeparatesDarkMaterialsAndCanSwitchBack' --tests '*GalleryAnchorTest' --tests '*ForumParserTest' --tests '*LoginPageStateTest'
+        run: bash ./gradlew --no-daemon -PciUnsignedRelease=true :app:lintRelease :app:assembleRelease :app:testDebugUnitTest --tests '*ReleaseSelectionTest' --tests '*GalleryFilmstripSizeTest' --tests '*PostMenuGlassTest' --tests '*ScreenRenderTest.homePullMovesOnlyTheSelectedForumPage' --tests '*ScreenRenderTest.aboutRestoresOriginalActionsAndBundledLicenses' --tests '*ReadingRefreshTest' --tests '*FeedPrefetchTest' --tests '*FeedTailTest' --tests '*GlassStoreTest' --tests '*UnifiedGlassChoiceTest' --tests '*SyncedNavigationGlassTest.composeBackdropSeparatesDarkMaterialsAndCanSwitchBack' --tests '*GalleryAnchorTest' --tests '*ForumParserTest' --tests '*LoginPageStateTest'
       - name: Report menu regression failures
         if: failure()
         run: |
