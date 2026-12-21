@@ -34,6 +34,16 @@ import org.jsoup.Jsoup
 
 @SuppressLint("SetJavaScriptEnabled")
 class WebsiteSession(private val context: Context) {
+    internal companion object {
+        fun loginPageState(source: String): String {
+            val document = Jsoup.parse(source)
+            if (document.selectFirst("form[id^=loginform_]") != null) return "form"
+            if (document.selectFirst("#messagetext,.alert_error,.alert_info") != null) return "message"
+            if (document.body().text().isNotBlank()) return "page"
+            return "challenge"
+        }
+    }
+
     private suspend fun evaluate(view: WebView, script: String): String =
         suspendCancellableCoroutine { continuation ->
             view.evaluateJavascript(script) { value ->
@@ -111,21 +121,41 @@ class WebsiteSession(private val context: Context) {
         page("$ORIGIN/member.php?mod=logging&action=login") { view ->
             val script =
                 context.assets.open("forum-login.js").bufferedReader().use { it.readText() }
-            evaluate(
-                view,
-                "window.ForumLoginBridge={postMessage:function(m){window.__composeLoginResult=m}};($script)(${args});",
-            )
+            val probe =
+                """(() => {
+                    if (location.origin !== 'https://bbs.binmt.cc') return 'external';
+                    if (document.querySelector('form[id^="loginform_"]')) return 'form';
+                    if (document.querySelector('#messagetext,.alert_error,.alert_info')) return 'message';
+                    if (document.body?.innerText?.trim()) return 'page';
+                    return 'challenge';
+                })()"""
+            var submitted = false
             repeat(80) {
                 if (authCookie().isNotEmpty() && authCookie() != before) return@page
-                val result = evaluate(view, "window.__composeLoginResult || ''")
-                if (result.isNotBlank()) {
-                    val response = JSONObject(result)
-                    if (!response.optBoolean("success"))
-                        error(response.optString("message", "登录失败"))
+                val state = evaluate(view, probe)
+                if (!submitted) {
+                    when {
+                        state == "form" -> {
+                            evaluate(
+                                view,
+                                "window.ForumLoginBridge={postMessage:function(m){window.__composeLoginResult=m}};($script)(${args});",
+                            )
+                            submitted = true
+                        }
+                        state == "external" -> error("登录页面被重定向，请检查网络后重试")
+                        state == "page" || state == "message" -> error("论坛登录页暂时不可用，请稍后重试")
+                    }
+                } else {
+                    val result = evaluate(view, "window.__composeLoginResult || ''")
+                    if (result.isNotBlank()) {
+                        val response = JSONObject(result)
+                        if (!response.optBoolean("success"))
+                            error(response.optString("message", "登录失败"))
+                    }
                 }
                 delay(500)
             }
-            error("论坛没有建立登录会话，请检查账号信息后重试")
+            error("登录等待超时，请检查网络后重试")
         }
     }
 }

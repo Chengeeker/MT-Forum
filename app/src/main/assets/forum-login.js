@@ -2,11 +2,13 @@
   window.__mtForumLoginCleanup?.();
   let observer;
   let timer;
+  let began;
   let reported = false;
   const form = document.querySelector('form[id^="loginform_"]');
   const password = form?.elements.namedItem('password');
   const cleanup = () => {
     if (timer) clearInterval(timer);
+    if (began) clearTimeout(began);
     observer?.disconnect();
     if (password) password.value = '';
     delete window.__mtForumLoginCleanup;
@@ -21,9 +23,21 @@
     }));
   };
   try {
-    if (location.origin !== 'https://bbs.binmt.cc' || !form ||
-        new URL(form.action, location.href).origin !== location.origin) {
-      send(false, '论坛登录表单结构已变化，请重试。');
+    if (location.origin !== 'https://bbs.binmt.cc') {
+      send(false, '登录页面已离开论坛，请检查网络后重试。');
+      return;
+    }
+    // The create-form script runs on document-end; keep waiting for the
+    // verification page to replace itself with the real login form.
+    if (!form) {
+      began = setTimeout(() => {
+        const current = document.querySelector('form[id^="loginform_"]');
+        if (!current) send(false, '论坛登录页暂时不可用，请稍后重试。');
+      }, 15000);
+      return;
+    }
+    if (new URL(form.action, location.href).origin !== location.origin) {
+      send(false, '论坛登录地址已变化，请重试。');
       return;
     }
     const account = form.elements.namedItem('username');

@@ -1,8 +1,11 @@
 package bbs.binmt.cc
 
 import android.annotation.SuppressLint
+import android.app.DownloadManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.net.http.SslError
 import android.webkit.*
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -26,7 +29,35 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import kotlinx.coroutines.launch
+
+internal fun startDownload(
+    context: Context,
+    target: String,
+    contentDisposition: String? = null,
+    mimeType: String? = null,
+): Boolean {
+    val url = browserUrl(target) ?: return false
+    val filename =
+        runCatching { URLUtil.guessFileName(url, contentDisposition, mimeType) }
+            .getOrNull()
+            .orEmpty()
+            .ifBlank { "MT论坛下载" }
+    return try {
+        val request =
+            DownloadManager.Request(Uri.parse(url))
+                .setTitle(filename)
+                .setAllowedOverMetered(true)
+                .setAllowedOverRoaming(false)
+                .setNotificationVisibility(
+                    DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
+                )
+        if (!mimeType.isNullOrBlank()) request.setMimeType(mimeType)
+        (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+        true
+    } catch (_: Exception) {
+        false
+    }
+}
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -38,6 +69,7 @@ fun BrowserDialog(url: String, onAuthenticated: (() -> Unit)? = null, onClose: (
     var canBack by remember { mutableStateOf(false) }
     val originalAuth = remember { authCookie() }
     var authenticated by remember { mutableStateOf(false) }
+    var notice by remember { mutableStateOf("") }
     val loginCompleted by rememberUpdatedState(onAuthenticated)
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
@@ -97,7 +129,20 @@ fun BrowserDialog(url: String, onAuthenticated: (() -> Unit)? = null, onClose: (
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(error, Modifier.weight(1f))
-                        TextButton(onClick = { view?.reload() }) { Text("重试") }
+                        TextButton(
+                            onClick = {
+                                notice = ""
+                                view?.reload()
+                            }
+                        ) { Text("重试") }
+                    }
+                if (notice.isNotBlank())
+                    Row(
+                        Modifier.fillMaxWidth().background(colors.surfaceContainer).padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(notice, Modifier.weight(1f))
+                        TextButton(onClick = { notice = "" }) { Text("知道了") }
                     }
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
@@ -182,6 +227,15 @@ fun BrowserDialog(url: String, onAuthenticated: (() -> Unit)? = null, onClose: (
                                             error = "网页返回 HTTP ${response.statusCode}"
                                     }
 
+                                    override fun onReceivedSslError(
+                                        web: WebView,
+                                        handler: SslErrorHandler,
+                                        sslError: SslError,
+                                    ) {
+                                        handler.cancel()
+                                        error = "网页 HTTPS 证书校验失败，已停止加载。"
+                                    }
+
                                     override fun onPageFinished(web: WebView, value: String) {
                                         CookieManager.getInstance().flush()
                                         current = value
@@ -221,6 +275,13 @@ fun BrowserDialog(url: String, onAuthenticated: (() -> Unit)? = null, onClose: (
                                         return true
                                     }
                                 }
+                            setDownloadListener { target, disposition, mimeType, _, _ ->
+                                if (startDownload(context, target, disposition, mimeType)) {
+                                    error = ""
+                                    notice = "已交给系统下载，可在通知栏查看进度。"
+                                } else
+                                    error = "此链接需要使用系统浏览器下载。"
+                            }
                             loadUrl(url)
                         }
                     },

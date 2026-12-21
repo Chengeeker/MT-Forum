@@ -26,6 +26,20 @@ class ForumParserTest {
     }
 
     @Test
+    fun realArticleDownloadLinksRemainBrowserTargets() {
+        val links =
+            listOf(
+                "https://wwbes.lanzoue.com/ihgl54kfghdg",
+                "https://yuju.99kpk.top:81/pan/758/AndLua%2B_10-Pro.apk",
+                "https://yuju.99kpk.top:81/doc/visit.php?appid=758&id=fc11ad9fa993",
+            )
+        links.forEach { assertEquals(it, browserUrl(it)) }
+        assertTrue(browserUrl("http://example.test/file")?.startsWith("http://") == true)
+        assertNull(browserUrl("file:///sdcard/a.apk"))
+        assertNull(browserUrl("javascript:alert(1)"))
+    }
+
+    @Test
     fun realFixturesParseHomeBoardsThreadAndPagination() {
         val home = ForumParser.parse(fixture("home"), "$ORIGIN/")
         assertEquals(12, home.boards.size)
