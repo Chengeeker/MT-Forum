@@ -298,7 +298,7 @@ object ForumParser {
                 val author =
                     row.selectFirst(
                         ".authi a.xw1, .authi a[href*=uid], .pls .authi a, " +
-                            ".comiis_postli_top .top_user, .comiis_postli_top a[href*=uid]"
+                            ".comiis_postli_top a.top_user"
                     )
                 val images = linkedSetOf<String>()
                 val videos =
