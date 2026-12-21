@@ -270,11 +270,36 @@ object ForumParser {
                                 .orEmpty()
                         )
                     }
+        val postBodies =
+            buildList {
+                    doc.select("[id^=postmessage_]").forEach { body ->
+                        val id = body.id().removePrefix("postmessage_")
+                        add(
+                            Triple(
+                                id,
+                                doc.getElementById("post_$id") ?: body.parent() ?: body,
+                                body,
+                            )
+                        )
+                    }
+                    if (isEmpty())
+                        doc.select(".comiis_postli[id^=pid], #postlist [id^=pid]").forEach { row ->
+                            val body =
+                                row.selectFirst(".comiis_a")
+                                    ?: row.selectFirst(".comiis_messages")
+                                    ?: row.selectFirst(".comiis_message")
+                                    ?: return@forEach
+                            add(Triple(row.id().removePrefix("pid"), row, body))
+                        }
+                }
+                .distinctBy { it.first }
         val posts =
-            doc.select("[id^=postmessage_]").map { body ->
-                val id = body.id().removePrefix("postmessage_")
-                val row = doc.getElementById("post_$id") ?: body.parent() ?: body
-                val author = row.selectFirst(".authi a.xw1, .authi a[href*=uid], .pls .authi a")
+            postBodies.map { (id, row, body) ->
+                val author =
+                    row.selectFirst(
+                        ".authi a.xw1, .authi a[href*=uid], .pls .authi a, " +
+                            ".comiis_postli_top .top_user, .comiis_postli_top a[href*=uid]"
+                    )
                 val images = linkedSetOf<String>()
                 val videos =
                     body
@@ -359,17 +384,29 @@ object ForumParser {
                 Post(
                     id,
                     author?.text() ?: "论坛用户",
-                    row.selectFirst(".authi em")?.text().orEmpty(),
+                    row.selectFirst(".authi em, .comiis_postli_time .kmtime, .comiis_postli_time")
+                        ?.text()
+                        .orEmpty(),
                     clean.html(),
                     safeUrl(author?.attr("href").orEmpty(), url).orEmpty(),
                     images.toList(),
                     videos,
                     safeUrl(
-                        row.selectFirst(".avtm img,.avatar img,.avt img")?.attr("src").orEmpty(),
+                        row.selectFirst(
+                                ".avtm img,.avatar img,.avt img,.comiis_postli_top img.top_tximg"
+                            )
+                            ?.attr("src")
+                            .orEmpty(),
                         url,
                     ) ?: avatarUrl(safeUrl(author?.attr("href").orEmpty(), url).orEmpty()),
-                    row.selectFirst(".pi strong a, a[id^=postnum]")?.text().orEmpty(),
-                    row.selectFirst(".pls a[href*=ac=usergroup]")?.text().orEmpty(),
+                    row.selectFirst(
+                            ".pi strong a, a[id^=postnum], .comiis_postli_top .comiis_postli_num"
+                        )
+                        ?.text()
+                        .orEmpty(),
+                    row.selectFirst(".pls a[href*=ac=usergroup], .comiis_postli_top .top_lev")
+                        ?.text()
+                        .orEmpty(),
                 )
             }
         val formRoots =
@@ -607,7 +644,7 @@ object ForumParser {
             hot,
             Regex("总计\\s*(\\d+)").find(doc.select("#online").text())?.groupValues?.get(1).orEmpty(),
             resolved,
-            doc.selectFirst("form[id^=loginform_]") != null,
+            doc.selectFirst("form#loginform, form[id^=loginform_]") != null,
             content,
             section(0),
         )

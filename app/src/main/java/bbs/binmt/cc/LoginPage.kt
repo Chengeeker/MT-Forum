@@ -35,11 +35,12 @@ import org.jsoup.Jsoup
 @SuppressLint("SetJavaScriptEnabled")
 class WebsiteSession(private val context: Context) {
     internal companion object {
+        private const val LOGIN_FORM = "form#loginform, form[id^=loginform_]"
+
         fun loginPageState(source: String): String {
             val document = Jsoup.parse(source)
-            if (document.selectFirst("form[id^=loginform_]") != null) return "form"
+            if (document.selectFirst(LOGIN_FORM) != null) return "form"
             if (document.selectFirst("#messagetext,.alert_error,.alert_info") != null) return "message"
-            if (document.body().text().isNotBlank()) return "page"
             return "challenge"
         }
     }
@@ -107,6 +108,7 @@ class WebsiteSession(private val context: Context) {
                 if (
                     source.contains("id=\"ct\"") ||
                         source.contains("id=\"wp\"") ||
+                        source.contains("id=\"loginform\"") ||
                         source.contains("loginform_") ||
                         source.contains("id=\"messagetext\"")
                 )
@@ -124,9 +126,8 @@ class WebsiteSession(private val context: Context) {
             val probe =
                 """(() => {
                     if (location.origin !== 'https://bbs.binmt.cc') return 'external';
-                    if (document.querySelector('form[id^="loginform_"]')) return 'form';
+                    if (document.querySelector('form#loginform, form[id^="loginform_"]')) return 'form';
                     if (document.querySelector('#messagetext,.alert_error,.alert_info')) return 'message';
-                    if (document.body?.innerText?.trim()) return 'page';
                     return 'challenge';
                 })()"""
             var submitted = false
@@ -143,7 +144,14 @@ class WebsiteSession(private val context: Context) {
                             submitted = true
                         }
                         state == "external" -> error("登录页面被重定向，请检查网络后重试")
-                        state == "page" || state == "message" -> error("论坛登录页暂时不可用，请稍后重试")
+                        state == "message" ->
+                            error(
+                                evaluate(
+                                        view,
+                                        """(document.querySelector('#messagetext,.alert_error,.alert_info')?.innerText || '').trim()""",
+                                    )
+                                    .ifBlank { "论坛登录页返回错误，请稍后重试" }
+                            )
                     }
                 } else {
                     val result = evaluate(view, "window.__composeLoginResult || ''")
@@ -152,6 +160,18 @@ class WebsiteSession(private val context: Context) {
                         if (!response.optBoolean("success"))
                             error(response.optString("message", "登录失败"))
                     }
+                    val responseMessage =
+                        evaluate(
+                                view,
+                                """(document.querySelector('#messagetext,.alert_error,.alert_info')?.innerText || '').trim()""",
+                            )
+                            .trim()
+                    if (
+                        responseMessage.isNotBlank() &&
+                            !responseMessage.startsWith("正在提交") &&
+                            !responseMessage.startsWith("请稍候")
+                    )
+                        error(responseMessage)
                 }
                 delay(500)
             }

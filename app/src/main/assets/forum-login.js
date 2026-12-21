@@ -4,7 +4,8 @@
   let timer;
   let began;
   let reported = false;
-  const form = document.querySelector('form[id^="loginform_"]');
+  const findForm = () => document.querySelector('form#loginform, form[id^="loginform_"]');
+  const form = findForm();
   const password = form?.elements.namedItem('password');
   const cleanup = () => {
     if (timer) clearInterval(timer);
@@ -31,7 +32,7 @@
     // verification page to replace itself with the real login form.
     if (!form) {
       began = setTimeout(() => {
-        const current = document.querySelector('form[id^="loginform_"]');
+        const current = findForm();
         if (!current) send(false, '论坛登录页暂时不可用，请稍后重试。');
       }, 15000);
       return;
@@ -42,16 +43,19 @@
     }
     const account = form.elements.namedItem('username');
     const loginfield = form.elements.namedItem('loginfield');
+    const fastloginfield = form.elements.namedItem('fastloginfield');
     const question = form.elements.namedItem('questionid');
     const answer = form.elements.namedItem('answer');
     const cookie = form.elements.namedItem('cookietime');
-    const button = form.querySelector('[name="loginsubmit"]');
+    const button = form.querySelector(
+      'button[name="submit"], button[name="loginsubmit"], input[name="submit"], input[name="loginsubmit"]'
+    );
     if (!account || !password || !button ||
         !['username', 'email'].includes(args.loginField)) {
       send(false, '论坛登录表单缺少必要字段。');
       return;
     }
-    if (!loginfield && args.loginField !== 'username') {
+    if (!loginfield && !fastloginfield && args.loginField !== 'username') {
       send(false, '当前官网表单没有提供邮箱登录。');
       return;
     }
@@ -66,13 +70,27 @@
       }
       loginfield.value = args.loginField;
     }
+    if (fastloginfield) {
+      fastloginfield.value = args.loginField;
+    }
     account.value = args.username;
     password.value = args.password;
     if (question) question.value = String(args.questionId);
     if (answer) answer.value = args.answer;
-    if (cookie) cookie.checked = args.remember;
+    if (cookie) {
+      if (cookie.type === 'checkbox' || cookie.type === 'radio') {
+        cookie.checked = args.remember;
+      } else if (cookie.tagName === 'SELECT') {
+        const persistent = [...cookie.options].find(option => Number(option.value) > 0);
+        if (persistent) cookie.value = args.remember ? persistent.value : '0';
+      } else {
+        cookie.value = args.remember ? (cookie.value || '31104000') : '0';
+      }
+    }
     // The official response heading is a sibling of the form, not its child.
-    const messageId = form.id.replace('loginform_', 'returnmessage_');
+    const messageId = form.id.startsWith('loginform_')
+      ? form.id.replace('loginform_', 'returnmessage_')
+      : '';
     const readMessage = () => (document.getElementById(messageId)?.innerText ||
       document.querySelector('#messagetext')?.innerText || '').trim();
     const report = () => {
@@ -83,7 +101,8 @@
     observer = new MutationObserver(report);
     observer.observe(document.body, { subtree: true, childList: true, characterData: true });
     timer = setInterval(report, 250);
-    form.requestSubmit(button);
+    if (typeof form.requestSubmit === 'function') form.requestSubmit(button);
+    else button.click();
     report();
   } catch (_) {
     send(false, '登录提交失败，请重新连接论坛后重试。');

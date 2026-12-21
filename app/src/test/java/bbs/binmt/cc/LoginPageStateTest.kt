@@ -14,10 +14,17 @@ class LoginPageStateTest {
             <input name="username"><input name="password" type="password">
             <button name="loginsubmit">登录</button></form>"""
         assertEquals("form", WebsiteSession.loginPageState(form))
+        val mobileForm =
+            """<form id="loginform" method="post"
+            action="member.php?mod=logging&amp;action=login&amp;loginsubmit=yes&amp;loginhash=LcTTM">
+            <input type="hidden" name="fastloginfield" value="username">
+            <input name="username"><input name="password" type="password">
+            <button name="submit" type="submit">登录</button></form>"""
+        assertEquals("form", WebsiteSession.loginPageState(mobileForm))
         assertEquals(
             "message",
             WebsiteSession.loginPageState("""<div id="messagetext">密码错误</div>"""),
         )
-        assertEquals("page", WebsiteSession.loginPageState("<p>登录页暂时不可用</p>"))
+        assertEquals("challenge", WebsiteSession.loginPageState("<p>登录页暂时不可用</p>"))
     }
 }

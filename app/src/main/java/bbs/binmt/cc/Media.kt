@@ -153,8 +153,11 @@ fun BrowserDialog(url: String, onAuthenticated: (() -> Unit)? = null, onClose: (
                             settings.domStorageEnabled = true
                             settings.allowFileAccess = false
                             settings.allowContentAccess = false
-                            settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                            settings.setSupportMultipleWindows(false)
+                            settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                            settings.setSupportMultipleWindows(true)
+                            settings.userAgentString =
+                                "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 " +
+                                    "(KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36"
                             CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
                             webViewClient =
                                 object : WebViewClient() {
@@ -162,12 +165,15 @@ fun BrowserDialog(url: String, onAuthenticated: (() -> Unit)? = null, onClose: (
                                         web: WebView,
                                         request: WebResourceRequest,
                                     ): Boolean {
-                                        if (
-                                            request.isForMainFrame && request.url.scheme == "mailto"
-                                        ) {
+                                        if (request.url.scheme !in setOf("http", "https")) {
                                             runCatching {
                                                     context.startActivity(
-                                                        Intent(Intent.ACTION_SENDTO, request.url)
+                                                        Intent(
+                                                            if (request.url.scheme == "mailto")
+                                                                Intent.ACTION_SENDTO
+                                                            else Intent.ACTION_VIEW,
+                                                            request.url,
+                                                        )
                                                     )
                                                 }
                                                 .onFailure { error = "没有可打开此链接的应用" }
@@ -176,24 +182,6 @@ fun BrowserDialog(url: String, onAuthenticated: (() -> Unit)? = null, onClose: (
                                         val next = browserUrl(request.url.toString())
                                         if (next == null) {
                                             error = "已阻止不安全或不支持的链接"
-                                            return true
-                                        }
-                                        val host = java.net.URI(next).host
-                                        val trusted =
-                                            sameOrigin(next) ||
-                                                host in
-                                                    setOf(
-                                                        "graph.qq.com",
-                                                        "xui.ptlogin2.qq.com",
-                                                        "ssl.ptlogin2.qq.com",
-                                                    )
-                                        if (sameOrigin(url) && !trusted && request.isForMainFrame) {
-                                            runCatching {
-                                                    context.startActivity(
-                                                        Intent(Intent.ACTION_VIEW, Uri.parse(next))
-                                                    )
-                                                }
-                                                .onFailure { error = "没有可用的外部浏览器" }
                                             return true
                                         }
                                         return false
@@ -254,6 +242,53 @@ fun BrowserDialog(url: String, onAuthenticated: (() -> Unit)? = null, onClose: (
                                 }
                             webChromeClient =
                                 object : WebChromeClient() {
+                                    override fun onCreateWindow(
+                                        view: WebView,
+                                        isDialog: Boolean,
+                                        isUserGesture: Boolean,
+                                        resultMsg: android.os.Message,
+                                    ): Boolean {
+                                        val popup =
+                                            WebView(view.context).apply {
+                                                settings.javaScriptEnabled = true
+                                                settings.domStorageEnabled = true
+                                                webViewClient =
+                                                    object : WebViewClient() {
+                                                        override fun shouldOverrideUrlLoading(
+                                                            popup: WebView,
+                                                            request: WebResourceRequest,
+                                                        ): Boolean {
+                                                            if (
+                                                                request.url.scheme in
+                                                                    setOf("http", "https")
+                                                            ) {
+                                                                view.loadUrl(
+                                                                    request.url.toString()
+                                                                )
+                                                            } else {
+                                                                runCatching {
+                                                                        context.startActivity(
+                                                                            Intent(
+                                                                                Intent.ACTION_VIEW,
+                                                                                request.url,
+                                                                            )
+                                                                        )
+                                                                    }
+                                                                    .onFailure {
+                                                                        error =
+                                                                            "没有可打开此链接的应用"
+                                                                    }
+                                                            }
+                                                            destroy()
+                                                            return true
+                                                        }
+                                                    }
+                                            }
+                                        (resultMsg.obj as WebView.WebViewTransport).webView = popup
+                                        resultMsg.sendToTarget()
+                                        return true
+                                    }
+
                                     override fun onProgressChanged(web: WebView, value: Int) {
                                         progress = value
                                     }

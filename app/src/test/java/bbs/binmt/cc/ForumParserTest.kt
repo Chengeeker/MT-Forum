@@ -2,6 +2,7 @@ package bbs.binmt.cc
 
 import org.junit.Assert.*
 import org.junit.Test
+import org.jsoup.Jsoup
 
 class ForumParserTest {
     private fun fixture(name: String) = javaClass.getResource("/fixtures/$name.html")!!.readText()
@@ -67,6 +68,46 @@ class ForumParserTest {
         assertFalse(page.posts.single().html.contains("javascript:"))
         assertFalse(page.posts.single().html.contains("onclick"))
         assertFalse(page.posts.single().html.contains("width="))
+    }
+
+    @Test
+    fun mobileThreadPostsKeepRealArticleLinks() {
+        val links =
+            listOf(
+                "https://wwbes.lanzoue.com/ihgl54kfghdg",
+                "https://yuju.99kpk.top:81/pan/758/AndLua%2B_10-Pro.apk",
+                "https://yuju.99kpk.top:81/doc/visit.php?appid=758&id=fc11ad9fa993",
+            )
+        val source =
+            """<div id="wp"><div id="ct"><h1>AndLua+_Pro10.0开发工具重装上线</h1>
+            <div class="comiis_postlist">
+              <div class="comiis_postli" id="pid12339833">
+                <div class="comiis_postli_top">
+                  <a href="/home.php?mod=space&amp;uid=112076&amp;do=profile"
+                     class="postli_top_tximg"><img class="top_tximg"
+                     src="https://cdn.binmt.cc/avatar.jpg"></a>
+                  <a href="/home.php?mod=space&amp;uid=112076&amp;do=profile"
+                     class="top_user">Android逆向</a>
+                  <a href="/home.php?mod=spacecp&amp;ac=usergroup&amp;gid=14"
+                     class="top_lev">Lv.5 大学生</a>
+                  <span class="comiis_postli_time"><span class="kmtime">昨天 22:41</span></span>
+                </div>
+                <div class="comiis_message">
+                  <div class="comiis_messages">
+                    <div class="comiis_a">
+                      <a href="${links[0]}" target="_blank">蓝秦云下载</a><br>
+                      <a href="${links[1]}" target="_blank">真链下载</a><br>
+                      <a href="${links[2]}" target="_blank">官网下载</a>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div></div></div>"""
+        val post = ForumParser.parse(source, "$ORIGIN/thread-178806-1-1.html").posts.single()
+        assertEquals("12339833", post.id)
+        assertEquals("Android逆向", post.author)
+        assertEquals("Lv.5 大学生", post.role)
+        assertEquals(links, Jsoup.parseBodyFragment(post.html).select("a[href]").map { it.attr("href") })
     }
 
     @Test
