@@ -93,6 +93,16 @@ fun needsAccount(url: String): Boolean =
             query(url, "view") == "me" && query(url, "uid") == null ||
             url.contains("k_misign-sign"))
 
+/** True for a direct file on the forum that a browser would download rather than render. */
+fun isFileLink(url: String): Boolean {
+    if (!sameOrigin(url)) return false
+    if (query(url, "mod") in setOf("attachment", "image")) return true
+    val path = runCatching { java.net.URI(url).path.orEmpty() }.getOrDefault("")
+    if (path == "/attachment.php" || path.startsWith("/data/attachment/")) return true
+    return path.substringAfterLast('.').lowercase() in
+        setOf("apk", "zip", "rar", "7z", "pdf", "doc", "docx", "xls", "xlsx", "txt", "exe", "lua", "mfl", "deb", "ipa")
+}
+
 fun isForumContentLink(url: String): Boolean =
     sameOrigin(url) &&
         readOnlyPage(url) &&

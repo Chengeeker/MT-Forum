@@ -81,6 +81,9 @@ class ForumClient(private val context: android.content.Context? = null) {
     }
 
     suspend fun load(url: String, fields: Map<String, String>? = null): Page {
+        // Attachments answer with a binary body; parsing them as a page used to fail inside the
+        // WebView fallback with an English "Failed requirement." assertion.
+        if (fields == null && isFileLink(url)) error("这是附件链接，请直接点击下载")
         val session = authCookie()
         val response = source(url, fields?.entries?.map { it.key to it.value })
         val page =

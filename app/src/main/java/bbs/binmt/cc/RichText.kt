@@ -7,8 +7,11 @@ import android.text.style.BackgroundColorSpan
 import android.text.style.ClickableSpan
 import android.text.style.ForegroundColorSpan
 import android.text.style.LineHeightSpan
+import android.text.style.UnderlineSpan
 import android.text.style.URLSpan
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.widget.TextView
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -24,6 +27,73 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.graphics.ColorUtils
 import kotlin.math.roundToInt
 
+/**
+ * A selectable TextView still copies text, but a plain tap has to reach the ClickableSpan: with
+ * selection enabled TextView keeps the touch stream for itself and LinkMovementMethod never sees
+ * the UP event, which is why links only reacted to a long press before.
+ */
+private class LinkTextView(context: android.content.Context) : TextView(context) {
+    private val slop = ViewConfiguration.get(context).scaledTouchSlop
+    private val longPress = ViewConfiguration.getLongPressTimeout().toLong()
+    private var downX = 0f
+    private var downY = 0f
+    private var downAt = 0L
+    private var tapped = false
+
+    private fun linkAt(x: Float, y: Float): ClickableSpan? {
+        val layout = layout ?: return null
+        val line = layout.getLineForVertical(y.toInt())
+        if (x < layout.getLineLeft(line) - slop || x > layout.getLineRight(line) + slop) return null
+        val offset = runCatching { layout.getOffsetForPosition(x, y) }.getOrNull() ?: return null
+        val spans = text as? android.text.Spanned ?: return null
+        if (offset < 0 || offset > spans.length) return null
+        return spans
+            .getSpans(offset, offset, ClickableSpan::class.java)
+            .firstOrNull { spans.getSpanStart(it) <= offset && offset <= spans.getSpanEnd(it) }
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downX = event.x
+                downY = event.y
+                downAt = event.eventTime
+                tapped = true
+                super.onTouchEvent(event)
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (tapped &&
+                    (kotlin.math.abs(event.x - downX) > slop ||
+                        kotlin.math.abs(event.y - downY) > slop))
+                    tapped = false
+                return super.onTouchEvent(event)
+            }
+            MotionEvent.ACTION_UP -> {
+                val quick = event.eventTime - downAt < longPress
+                if (tapped && quick) {
+                    tapped = false
+                    val link = linkAt(event.x, event.y)
+                    if (link != null) {
+                        // A quick tap on a link must open it, not leave a text selection behind.
+                        val cancel =
+                            MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
+                        try {
+                            super.onTouchEvent(cancel)
+                        } finally {
+                            cancel.recycle()
+                        }
+                        link.onClick(this)
+                        return true
+                    }
+                }
+                tapped = false
+            }
+            MotionEvent.ACTION_CANCEL -> tapped = false
+        }
+        return super.onTouchEvent(event)
+    }
+}
 internal class OriginalLineHeight(private val height: Int) : LineHeightSpan {
     override fun chooseHeight(
         text: CharSequence,
@@ -97,7 +167,7 @@ fun RichText(
     val weight = style.fontWeight?.weight ?: 400
     val currentOpen by rememberUpdatedState(open)
     val content =
-        remember(html, dark, color, surface, lineHeight) {
+        remember(html, dark, color, surface, lineHeight, linkColor) {
             readableHtml(html, dark, color, surface).apply {
                 val visibleEnd = indexOfLast { !it.isWhitespace() } + 1
                 if (visibleEnd < length) delete(visibleEnd, length)
@@ -115,6 +185,20 @@ fun RichText(
                         end,
                         android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
                     )
+                    // A bare ClickableSpan paints default text colour, and link colours only
+                    // apply to URLSpan, so mark the range explicitly.
+                    setSpan(
+                        ForegroundColorSpan(linkColor),
+                        start,
+                        end,
+                        android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                    )
+                    setSpan(
+                        UnderlineSpan(),
+                        start,
+                        end,
+                        android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                    )
                 }
                 if (isNotEmpty())
                     setSpan(
@@ -128,7 +212,7 @@ fun RichText(
     AndroidView(
         modifier = Modifier.fillMaxWidth(),
         factory = { context ->
-            TextView(context).apply {
+            LinkTextView(context).apply {
                 setTextIsSelectable(true)
                 movementMethod = LinkMovementMethod.getInstance()
                 includeFontPadding = false

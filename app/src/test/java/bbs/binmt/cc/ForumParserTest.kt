@@ -41,6 +41,15 @@ class ForumParserTest {
     }
 
     @Test
+    fun forumAttachmentsAreDownloadsAndNeverParsedAsPages() {
+        assertTrue(isFileLink("$ORIGIN/forum.php?mod=attachment&aid=MTIzfGFiY2Q"))
+        assertTrue(isFileLink("$ORIGIN/data/attachment/forum/202601/01/abc.apk"))
+        assertFalse(isFileLink("$ORIGIN/thread-123-1-1.html"))
+        assertFalse(isFileLink("$ORIGIN/forum.php?mod=viewthread&tid=123"))
+        assertFalse(isFileLink("https://wwbes.lanzoue.com/ihgl54kfghdg"))
+    }
+
+    @Test
     fun realFixturesParseHomeBoardsThreadAndPagination() {
         val home = ForumParser.parse(fixture("home"), "$ORIGIN/")
         assertEquals(12, home.boards.size)

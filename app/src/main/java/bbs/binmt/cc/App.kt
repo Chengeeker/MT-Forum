@@ -161,6 +161,7 @@ fun ForumApp(state: ForumState) {
                 )
                     video = it
                 else if (userId(it) != null) state.openUser(it)
+                else if (isForumAttachment(it)) downloadAttachment(context, it) { message -> state.error = message }
                 else if (sameOrigin(it)) state.load(it)
                 else openWebPage(context, it) { message -> state.error = message }
             }
@@ -177,6 +178,8 @@ fun ForumApp(state: ForumState) {
     val backdrop = rememberBackdrop(pageBackground)
     LaunchedEffect(Unit) {
         ImageCache(context).autoClear(state.settings.int("imageCacheThresholdMb"))
+        // Warm the Custom Tabs provider so the browser toolbar is already up when a link is tapped.
+        warmCustomTabs(context)
     }
     CompositionLocalProvider(
         LocalDensity provides Density(density.density, density.fontScale * state.fontScale),

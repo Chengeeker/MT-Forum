@@ -7,7 +7,32 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.browser.customtabs.CustomTabsClient
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.browser.customtabs.CustomTabsServiceConnection
+import android.net.http.SslError
+import android.webkit.*
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirpackage bbs.binmt.cc
+
+import android.annotation.SuppressLint
+import android.app.DownloadManager
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.browser.customtabs.CustomTabsClient
+import androidx.browser.customtabs.CustomTabsIntent
+import androidx.browser.customtabs.CustomTabsServiceConnection
 import android.net.http.SslError
 import android.webkit.*
 import androidx.activity.compose.BackHandler
@@ -42,6 +67,71 @@ import androidx.compose.ui.viewinterop.AndroidView
  * the browser app (Via, Chrome, HeyTap), so pages start rendering inside that toolbar immediately
  * instead of waiting for an in-app window to compose.
  */
+private const val CUSTOM_TABS_SERVICE = "android.support.customtabs.action.CustomTabsService"
+
+/** Browsers that answer Custom Tabs, preferred in the order Telegram-style apps use. */
+private fun customTabBrowsers(context: Context): List<String> {
+    val manager = context.packageManager
+    val service = Intent(CUSTOM_TABS_SERVICE)
+    val found =
+        runCatching {
+                if (android.os.Build.VERSION.SDK_INT >= 33)
+                    manager.queryIntentServices(
+                        service,
+                        android.content.pm.PackageManager.ResolveInfoFlags.of(0),
+                    )
+                else manager.queryIntentServices(service, 0)
+            }
+            .getOrDefault(emptyList())
+            .mapNotNull { it.serviceInfo?.packageName }
+            .distinct()
+    if (found.isEmpty()) return emptyList()
+    val preferred =
+        listOf(
+            "mark.via",
+            "mark.via.gp",
+            "com.android.chrome",
+            "com.brave.browser",
+            "org.mozilla.firefox",
+        )
+    val fallback =
+        runCatching {
+                manager.resolveActivity(
+                    Intent(Intent.ACTION_VIEW, Uri.parse("https://bbs.binmt.cc/")),
+                    android.content.pm.PackageManager.MATCH_DEFAULT_ONLY,
+                )?.activityInfo?.packageName
+            }
+            .getOrNull()
+    return (listOfNotNull(fallback) + preferred + found).distinct().filter { it in found }
+}
+
+private var warmTabClient: CustomTabsClient? = null
+
+/** Bind once so the first link opens with a warmed toolbar instead of a white frame. */
+fun warmCustomTabs(context: Context) {
+    if (warmTabClient != null) return
+    val pkg = customTabBrowsers(context).firstOrNull() ?: return
+    runCatching {
+        CustomTabsClient.bindCustomTabsService(
+            context,
+            pkg,
+            object : CustomTabsServiceConnection() {
+                override fun onCustomTabsServiceConnected(
+                    name: android.content.ComponentName,
+                    client: CustomTabsClient,
+                ) {
+                    warmTabClient = client
+                    runCatching { client.warmup(0) }
+                }
+
+                override fun onServiceDisconnected(name: android.content.ComponentName) {
+                    warmTabClient = null
+                }
+            },
+        )
+    }
+}
+
 fun openWebPage(context: Context, url: String, onError: (String) -> Unit = {}) {
     val target = Uri.parse(url)
     if (target.scheme !in setOf("http", "https") || target.host.isNullOrBlank()) {
@@ -49,15 +139,19 @@ fun openWebPage(context: Context, url: String, onError: (String) -> Unit = {}) {
             .onFailure { onError("没有可打开此链接的应用") }
         return
     }
-    val custom = CustomTabsIntent.Builder()
-        .setShowTitle(true)
-        .setUrlBarHidingEnabled(false)
-        .setShareState(CustomTabsIntent.SHARE_STATE_ON)
-        .build()
-    val opened = runCatching {
-        custom.launchUrl(context, target)
-    }.isSuccess
-    if (opened) return
+    val builder =
+        CustomTabsIntent.Builder()
+            .setShowTitle(true)
+            .setUrlBarHidingEnabled(false)
+            .setShareState(CustomTabsIntent.SHARE_STATE_ON)
+    // Naming the package keeps Android from silently falling back to an in-app WebView;
+    // Via then draws the exact toolbar the user expects.
+    val pkg = customTabBrowsers(context).firstOrNull()
+    if (pkg != null) {
+        val intent = builder.build().apply { this.intent.setPackage(pkg) }
+        if (runCatching { intent.launchUrl(context, target) }.isSuccess) return
+    }
+    if (runCatching { builder.build().launchUrl(context, target) }.isSuccess) return
     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, target)) }
         .onFailure { onError("没有可打开外部浏览器的应用") }
 }
@@ -84,6 +178,16 @@ internal fun startDownload(
                     DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
                 )
         if (!mimeType.isNullOrBlank()) request.setMimeType(mimeType)
+        // Forum attachments are served only to a signed-in session, so DownloadManager needs
+        // the same session cookie the in-app HTTP client uses.
+        if (sameOrigin(url)) {
+            request.addRequestHeader("User-Agent", USER_AGENT)
+            request.addRequestHeader("Referer", "$ORIGIN/")
+            runCatching { CookieManager.getInstance().getCookie(url) }
+                .getOrNull()
+                ?.takeIf { it.isNotBlank() }
+                ?.let { request.addRequestHeader("Cookie", it) }
+        }
         (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
         true
     } catch (_: Exception) {
@@ -93,6 +197,12 @@ internal fun startDownload(
 
 private fun browserHost(url: String): String =
     runCatching { java.net.URI(url).host }.getOrNull().orEmpty().removePrefix("www.")
+
+internal fun isForumAttachment(url: String): Boolean = sameOrigin(url) && isFileLink(url)
+
+fun downloadAttachment(context: Context, url: String, onError: (String) -> Unit) {
+    if (!startDownload(context, url)) onError("附件下载启动失败，请稍后重试")
+}
 
 /**
  * In-app browser drawn inside the app window (not a dialog window), so the toolbar is on screen
