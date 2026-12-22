@@ -182,7 +182,8 @@ fun ForumApp(state: ForumState) {
     ) {
         MaterialTheme(colorScheme = colors, typography = type) {
             ProvideTextStyle(type.bodyMedium) {
-                PredictiveBackHandler(state.canBack) { events ->
+                Box(Modifier.fillMaxSize()) {
+                PredictiveBackHandler(state.canBack && browser == null) { events ->
                     if (state.writing) events.collect {}
                     else if (dirty || state.dirtyForms.values.any { it }) {
                         events.collect {}
@@ -578,7 +579,7 @@ fun ForumApp(state: ForumState) {
                     }
                 }
                 browser?.let {
-                    BrowserDialog(
+                    BrowserScreen(
                         it,
                         openForum = { target ->
                             browser = null
@@ -647,6 +648,7 @@ fun ForumApp(state: ForumState) {
                             TextButton(onClick = { state.accountMessage = "" }) { Text("关闭") }
                         },
                     )
+                }
             }
         }
     }
