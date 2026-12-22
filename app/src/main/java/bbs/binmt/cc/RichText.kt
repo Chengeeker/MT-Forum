@@ -46,7 +46,7 @@ private class LinkTextView(context: android.content.Context) : TextView(context)
         val line = textLayout.getLineForVertical(y.toInt())
         if (x < textLayout.getLineLeft(line) - slop || x > textLayout.getLineRight(line) + slop)
             return null
-        val offset = textLayout.getOffsetForPosition(x, y)
+        val offset = textLayout.getOffsetForHorizontal(line, x)
         val spans = getText() as? android.text.Spanned ?: return null
         if (offset < 0 || offset > spans.length) return null
         return spans
