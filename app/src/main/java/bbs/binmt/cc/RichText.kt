@@ -41,10 +41,11 @@ private class LinkTextView(context: android.content.Context) : TextView(context)
     private var tapped = false
 
     private fun linkAt(x: Float, y: Float): ClickableSpan? {
-        val layout = layout ?: return null
-        val line = layout.getLineForVertical(y.toInt())
-        if (x < layout.getLineLeft(line) - slop || x > layout.getLineRight(line) + slop) return null
-        val offset = runCatching { layout.getOffsetForPosition(x, y) }.getOrNull() ?: return null
+        val textLayout = layout ?: return null
+        val line = textLayout.getLineForVertical(y.toInt())
+        if (x < textLayout.getLineLeft(line) - slop || x > textLayout.getLineRight(line) + slop)
+            return null
+        val offset = runCatching { textLayout.getOffsetForPosition(x, y) }.getOrNull() ?: return null
         val spans = text as? android.text.Spanned ?: return null
         if (offset < 0 || offset > spans.length) return null
         return spans
@@ -59,15 +60,12 @@ private class LinkTextView(context: android.content.Context) : TextView(context)
                 downY = event.y
                 downAt = event.eventTime
                 tapped = true
-                super.onTouchEvent(event)
-                return true
             }
             MotionEvent.ACTION_MOVE -> {
                 if (tapped &&
                     (kotlin.math.abs(event.x - downX) > slop ||
                         kotlin.math.abs(event.y - downY) > slop))
                     tapped = false
-                return super.onTouchEvent(event)
             }
             MotionEvent.ACTION_UP -> {
                 val quick = event.eventTime - downAt < longPress
@@ -94,6 +92,7 @@ private class LinkTextView(context: android.content.Context) : TextView(context)
         return super.onTouchEvent(event)
     }
 }
+
 internal class OriginalLineHeight(private val height: Int) : LineHeightSpan {
     override fun chooseHeight(
         text: CharSequence,
