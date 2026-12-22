@@ -91,15 +91,17 @@ fun ForumApp(state: ForumState) {
             labelMedium = text(12, 16, 500),
             labelSmall = text(11, 16, 500),
         )
-    var browser by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(state.externalLink) {
         state.externalLink?.let {
-            browser = it
+            openWebPage(context, it) { message -> state.error = message }
             state.externalLink = null
         }
     }
     val savedRoutes = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     var about by remember { mutableStateOf(false) }
+    // Only the QQ authorization handshake needs our own WebView: it writes the forum cookie
+    // into this app's CookieManager. Ordinary pages go to the system browser instead.
+    var loginBrowser by rememberSaveable { mutableStateOf<String?>(null) }
     var clearHistory by remember { mutableStateOf(false) }
     var cacheRevision by remember { mutableIntStateOf(0) }
     var cacheBusy by remember { mutableStateOf(false) }
@@ -159,7 +161,8 @@ fun ForumApp(state: ForumState) {
                 )
                     video = it
                 else if (userId(it) != null) state.openUser(it)
-                else if (sameOrigin(it)) state.load(it) else browser = it
+                else if (sameOrigin(it)) state.load(it)
+                else openWebPage(context, it) { message -> state.error = message }
             }
     }
     fun back() {
@@ -183,7 +186,7 @@ fun ForumApp(state: ForumState) {
         MaterialTheme(colorScheme = colors, typography = type) {
             ProvideTextStyle(type.bodyMedium) {
                 Box(Modifier.fillMaxSize()) {
-                PredictiveBackHandler(state.canBack && browser == null) { events ->
+                PredictiveBackHandler(state.canBack) { events ->
                     if (state.writing) events.collect {}
                     else if (dirty || state.dirtyForms.values.any { it }) {
                         events.collect {}
@@ -467,7 +470,7 @@ fun ForumApp(state: ForumState) {
                             else if (
                                 state.screen == "home" && state.page?.posts?.isNotEmpty() == true
                             )
-                                QuickReply(state, { dirty = it }, { browser = it })
+                                QuickReply(state, { dirty = it }, { openWebPage(context, it) { message -> state.error = message } })
                         },
                     ) { padding ->
                         val behind = true
@@ -503,7 +506,7 @@ fun ForumApp(state: ForumState) {
                                                 state,
                                                 content,
                                                 open,
-                                                { browser = it },
+                                                { openWebPage(context, it) { message -> state.error = message } },
                                                 { dirty = it },
                                             )
                                         "appearance" -> AppearanceSettings(state, content)
@@ -512,7 +515,7 @@ fun ForumApp(state: ForumState) {
                                                 state,
                                                 content,
                                                 open,
-                                                { browser = it },
+                                                { openWebPage(context, it) { message -> state.error = message } },
                                                 { dirty = it },
                                             )
                                         "storage" -> StorageSettings(state, content)
@@ -521,7 +524,8 @@ fun ForumApp(state: ForumState) {
                                                 cacheBusy = it
                                             }
                                         "backup" -> WebDavSettings(state, content)
-                                        "login" -> LoginPage(state, content, open, { browser = it })
+                                        "login" ->
+                                            LoginPage(state, content, open) { loginBrowser = it }
                                         "search" -> SearchPage(state, content)
                                         "history" -> HistoryPage(state, content, open)
                                         else ->
@@ -532,7 +536,7 @@ fun ForumApp(state: ForumState) {
                                                         content,
                                                         scrolls,
                                                         open,
-                                                        { browser = it },
+                                                        { openWebPage(context, it) { message -> state.error = message } },
                                                         { selection, author ->
                                                             media = selection
                                                             mediaAuthor = author
@@ -551,7 +555,7 @@ fun ForumApp(state: ForumState) {
                                                             lucentListState()
                                                         },
                                                         open,
-                                                        { browser = it },
+                                                        { openWebPage(context, it) { message -> state.error = message } },
                                                         { urls, author ->
                                                             media = urls
                                                             mediaAuthor = author
@@ -578,22 +582,15 @@ fun ForumApp(state: ForumState) {
                         action()
                     }
                 }
-                browser?.let {
+                loginBrowser?.let {
                     BrowserScreen(
                         it,
-                        openForum = { target ->
-                            browser = null
-                            state.load(target)
+                        onAuthenticated = {
+                            loginBrowser = null
+                            state.loginComplete()
                         },
-                        onAuthenticated =
-                            if (state.screen == "login") {
-                                {
-                                    browser = null
-                                    state.loginComplete()
-                                }
-                            } else null,
                     ) {
-                        browser = null
+                        loginBrowser = null
                         state.checkSession()
                     }
                 }

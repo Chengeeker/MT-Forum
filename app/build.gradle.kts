@@ -11,8 +11,8 @@ android {
         applicationId = "bbs.binmt.cc"
         minSdk = 24
         targetSdk = 36
-        versionCode = 93
-        versionName = "1.7.8"
+        versionCode = 94
+        versionName = "1.7.9"
         ndk { abiFilters += "arm64-v8a" }
     }
     signingConfigs {
@@ -45,6 +45,7 @@ dependencies {
     implementation("com.github.QWEA0:liquidglass:v2.0.11")
     implementation(platform("androidx.compose:compose-bom:2026.02.00"))
     implementation("androidx.activity:activity-compose:1.10.1")
+    implementation("androidx.browser:browser:1.10.0")
     implementation("androidx.window:window:1.4.0")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended:1.7.8")

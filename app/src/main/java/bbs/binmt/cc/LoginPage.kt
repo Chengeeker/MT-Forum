@@ -28,7 +28,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlin.coroutines.resume
 import kotlinx.coroutines.*
-import org.json.JSONObject
 import org.json.JSONTokener
 import org.jsoup.Jsoup
 
@@ -117,67 +116,6 @@ class WebsiteSession(private val context: Context) {
             }
             error("页面没有返回可识别内容，请检查网络或网站验证")
         }
-
-    suspend fun login(args: JSONObject) {
-        val before = authCookie()
-        page("$ORIGIN/member.php?mod=logging&action=login") { view ->
-            val script =
-                context.assets.open("forum-login.js").bufferedReader().use { it.readText() }
-            val probe =
-                """(() => {
-                    if (location.origin !== 'https://bbs.binmt.cc') return 'external';
-                    if (document.querySelector('form#loginform, form[id^="loginform_"]')) return 'form';
-                    if (document.querySelector('#messagetext,.alert_error,.alert_info')) return 'message';
-                    return 'challenge';
-                })()"""
-            var submitted = false
-            repeat(80) {
-                if (authCookie().isNotEmpty() && authCookie() != before) return@page
-                val state = evaluate(view, probe)
-                if (!submitted) {
-                    when {
-                        state == "form" -> {
-                            evaluate(
-                                view,
-                                "window.ForumLoginBridge={postMessage:function(m){window.__composeLoginResult=m}};($script)(${args});",
-                            )
-                            submitted = true
-                        }
-                        state == "external" -> error("登录页面被重定向，请检查网络后重试")
-                        state == "message" ->
-                            error(
-                                evaluate(
-                                        view,
-                                        """(document.querySelector('#messagetext,.alert_error,.alert_info')?.innerText || '').trim()""",
-                                    )
-                                    .ifBlank { "论坛登录页返回错误，请稍后重试" }
-                            )
-                    }
-                } else {
-                    val result = evaluate(view, "window.__composeLoginResult || ''")
-                    if (result.isNotBlank()) {
-                        val response = JSONObject(result)
-                        if (!response.optBoolean("success"))
-                            error(response.optString("message", "登录失败"))
-                    }
-                    val responseMessage =
-                        evaluate(
-                                view,
-                                """(document.querySelector('#messagetext,.alert_error,.alert_info')?.innerText || '').trim()""",
-                            )
-                            .trim()
-                    if (
-                        responseMessage.isNotBlank() &&
-                            !responseMessage.startsWith("正在提交") &&
-                            !responseMessage.startsWith("请稍候")
-                    )
-                        error(responseMessage)
-                }
-                delay(500)
-            }
-            error("登录等待超时，请检查网络后重试")
-        }
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -231,28 +169,26 @@ fun LoginPage(
             message = "请输入有效的账号、密码和安全问题答案"
             return
         }
-        val args =
-            JSONObject()
-                .put("attempt", System.currentTimeMillis())
-                .put("loginField", field)
-                .put("username", account.trim())
-                .put("password", password)
-                .put("questionId", question)
-                .put("answer", answer.trim())
-                .put("remember", rememberLogin)
+        val secret = password
         password = ""
         busy = true
         loginJob =
             scope.launch {
                 try {
-                    WebsiteSession(context).login(args)
+                    state.client.login(
+                        username = account.trim(),
+                        password = secret,
+                        field = field,
+                        questionId = question,
+                        answer = answer.trim(),
+                        remember = rememberLogin,
+                    )
                     state.loginComplete()
                 } catch (cancel: kotlinx.coroutines.CancellationException) {
                     throw cancel
                 } catch (e: Exception) {
                     message = e.message ?: "登录失败，请检查网络后重试"
                 } finally {
-                    args.remove("password")
                     busy = false
                 }
             }

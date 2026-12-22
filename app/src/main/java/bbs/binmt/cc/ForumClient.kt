@@ -11,8 +11,70 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import org.jsoup.Jsoup
 
 class ForumClient(private val context: android.content.Context? = null) {
+    /**
+     * Posts the forum's own login form without a WebView. The CDN challenge is solved in
+     * [request], so the same native transport that reads pages also signs in.
+     */
+    suspend fun login(
+        username: String,
+        password: String,
+        field: String,
+        questionId: Int,
+        answer: String,
+        remember: Boolean,
+    ) {
+        require(field == "username" || field == "email")
+        val before = authCookie()
+        val entry = "$ORIGIN/member.php?mod=logging&action=login"
+        val (loginUrl, source) = request(entry, null)
+        val document = Jsoup.parse(source, loginUrl)
+        val form = document.selectFirst("form#loginform, form[id^=loginform_]")
+        if (form == null) {
+            val message = formMessage(document)
+            error(if (message.isNullOrBlank()) "论坛登录页暂时不可用，请稍后重试" else message)
+        }
+        if (document.selectFirst("[name=seccodeverify], [name=secanswer]") != null)
+            error("官网要求额外验证码，请改用 QQ 授权登录。")
+        val action =
+            safeUrl(form.attr("action"), loginUrl) ?: error("论坛登录地址异常，请稍后重试")
+        require(sameOrigin(action)) { "论坛登录地址异常，请稍后重试" }
+        val formhash = form.selectFirst("input[name=formhash]")?.attr("value").orEmpty()
+        require(formhash.isNotBlank()) { "论坛登录表单缺少校验值，请稍后重试" }
+        val fields =
+            buildList {
+                add("formhash" to formhash)
+                add("referer" to "$ORIGIN/")
+                add("loginfield" to field)
+                add("username" to username)
+                add("password" to password)
+                add("questionid" to questionId.toString())
+                if (answer.isNotBlank()) add("answer" to answer)
+                add("cookietime" to if (remember) "31104000" else "0")
+            }
+        val (resultUrl, result) = request(action, fields)
+        val after = authCookie()
+        if (after.isNotBlank() && after != before) return
+        val message = formMessage(Jsoup.parse(result, resultUrl))
+        error(
+            when {
+                message.isNullOrBlank() -> "登录失败，请检查账号和密码后重试"
+                message.contains("欢迎您回来") || message.contains("登录成功") -> return
+                else -> message
+            }
+        )
+    }
+
+    private fun formMessage(document: org.jsoup.nodes.Document): String? =
+        document
+            .select(
+                "#messagetext, .alert_error, .alert_info, .comiis_password_top p, #returnmessage_"
+            )
+            .map { it.text().trim() }
+            .firstOrNull { it.isNotBlank() }
+
     suspend fun preview(url: String): Page {
         val result = request(url, null)
         return withContext(Dispatchers.Default) { ForumParser.parse(result.second, result.first) }
@@ -63,6 +125,8 @@ class ForumClient(private val context: android.content.Context? = null) {
         withContext(Dispatchers.IO) {
             var target = url
             var body = fields?.joinToString("&") { "${encode(it.first)}=${encode(it.second)}" }
+            var wafToken: String? = null
+            var challenge = 0
             repeat(6) {
                 require(sameOrigin(target)) { "拒绝向站外发送论坛请求" }
                 val connection = URL(target).openConnection() as HttpURLConnection
@@ -81,9 +145,11 @@ class ForumClient(private val context: android.content.Context? = null) {
                     connection.readTimeout = 20000
                     connection.setRequestProperty("User-Agent", USER_AGENT)
                     connection.setRequestProperty("Referer", "$ORIGIN/")
-                    (cookieOverride ?: CookieManager.getInstance().getCookie(target))?.let {
-                        connection.setRequestProperty("Cookie", it)
-                    }
+                    // Always read the live jar: the WAF token is appended on top of it, so the
+                    // Discuz session cookies the server just issued are never dropped.
+                    val stored = cookieOverride ?: CookieManager.getInstance().getCookie(target)
+                    val header = mergeCookie(stored.orEmpty(), "acw_sc__v2", wafToken)
+                    if (header.isNotBlank()) connection.setRequestProperty("Cookie", header)
                     body?.let {
                         connection.requestMethod = "POST"
                         connection.doOutput = true
@@ -122,7 +188,21 @@ class ForumClient(private val context: android.content.Context? = null) {
                         check(status in 200..299) { "网站请求失败（HTTP $status），请稍后重试" }
                         val bytes =
                             connection.inputStream.use { it.readNBytesCompat(4 * 1024 * 1024) }
-                        return@withContext target to bytes.toString(Charsets.UTF_8)
+                        val source = bytes.toString(Charsets.UTF_8)
+                        // The CDN answers unsolved visitors with a JavaScript challenge page.
+                        val token = if (challenge < 2) solveWafChallenge(source) else null
+                        if (token != null) {
+                            challenge++
+                            // The retry must not race the asynchronous CookieManager write, so the
+                            // token also rides along with the header of the next request.
+                            wafToken = token
+                            if (cookieOverride == null) withContext(Dispatchers.Main) {
+                                CookieManager.getInstance()
+                                    .setCookie("$ORIGIN/", "acw_sc__v2=$token; Path=/; Max-Age=3600")
+                            }
+                        } else {
+                            return@withContext target to source
+                        }
                     }
                 } finally {
                     cancellation.cancel()
@@ -131,6 +211,12 @@ class ForumClient(private val context: android.content.Context? = null) {
             }
             error("网站重定向次数过多")
         }
+
+    private fun mergeCookie(raw: String, name: String, value: String?): String {
+        val pairs = raw.split(';').map { it.trim() }.filter { '=' in it }
+        val kept = if (value == null) pairs else pairs.filter { it.substringBefore('=') != name }
+        return (if (value == null) kept else kept + "$name=$value").joinToString("; ")
+    }
 }
 
 fun java.io.InputStream.readNBytesCompat(limit: Int): ByteArray {

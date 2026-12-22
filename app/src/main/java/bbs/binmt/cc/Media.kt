@@ -7,6 +7,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.browser.customtabs.CustomTabsIntent
 import android.net.http.SslError
 import android.webkit.*
 import androidx.activity.compose.BackHandler
@@ -34,6 +35,32 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+
+/**
+ * Opens an external page in the system browser engine through Chrome Custom Tabs, the same way
+ * Telegram does. The toolbar, title, domain, back/forward, refresh and the overflow menu belong to
+ * the browser app (Via, Chrome, HeyTap), so pages start rendering inside that toolbar immediately
+ * instead of waiting for an in-app window to compose.
+ */
+fun openWebPage(context: Context, url: String, onError: (String) -> Unit = {}) {
+    val target = Uri.parse(url)
+    if (target.scheme !in setOf("http", "https") || target.host.isNullOrBlank()) {
+        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, target)) }
+            .onFailure { onError("没有可打开此链接的应用") }
+        return
+    }
+    val custom = CustomTabsIntent.Builder()
+        .setShowTitle(true)
+        .setUrlBarHidingEnabled(false)
+        .setShareState(CustomTabsIntent.SHARE_STATE_ON)
+        .build()
+    val opened = runCatching {
+        custom.launchUrl(context, target)
+    }.isSuccess
+    if (opened) return
+    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, target)) }
+        .onFailure { onError("没有可打开外部浏览器的应用") }
+}
 
 internal fun startDownload(
     context: Context,
@@ -76,7 +103,6 @@ private fun browserHost(url: String): String =
 fun BrowserScreen(
     url: String,
     onAuthenticated: (() -> Unit)? = null,
-    openForum: ((String) -> Unit)? = null,
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -99,7 +125,6 @@ fun BrowserScreen(
     val originalAuth = remember(url) { authCookie() }
     var authenticated by remember(url) { mutableStateOf(false) }
     val loginCompleted by rememberUpdatedState(onAuthenticated)
-    val openNative by rememberUpdatedState(openForum)
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     val host = remember(current) { browserHost(current) }
     val heading = title.ifBlank { host.ifBlank { "网页浏览" } }
@@ -300,15 +325,8 @@ fun BrowserScreen(
                                         error = "已阻止不安全或不支持的链接"
                                         return true
                                     }
-                                    if (
-                                        request.isForMainFrame &&
-                                            sameOrigin(next) &&
-                                            next != web.url &&
-                                            isForumContentLink(next)
-                                    ) {
-                                        openNative?.invoke(next)
-                                        return true
-                                    }
+                                    // Everything stays inside this view: the OAuth handshake has
+                                    // to run on the forum origin so the session cookie lands here.
                                     return false
                                 }
 
