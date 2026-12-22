@@ -257,10 +257,7 @@ fun BrowserDialog(
                 }
                 if (loading && error.isBlank())
                     LinearProgressIndicator(
-                        progress =
-                            if (progress > 0) {
-                                { progress / 100f }
-                            } else null,
+                        progress = { (progress.coerceIn(0, 100)) / 100f },
                         modifier = Modifier.fillMaxWidth().height(2.dp),
                     )
                 Box(Modifier.weight(1f).fillMaxWidth()) {
