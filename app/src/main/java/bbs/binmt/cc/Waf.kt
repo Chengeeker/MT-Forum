@@ -1,7 +1,8 @@
 package bbs.binmt.cc
 
+// The challenge script decodes its table with this lower-then-upper alphabet, not RFC 4648.
 private const val WAF_BASE64 =
-    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+/"
 
 /** Table the site's WAF uses to shuffle the challenge argument before XOR. */
 private val WAF_ORDER =
