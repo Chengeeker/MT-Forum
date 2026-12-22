@@ -56,7 +56,7 @@ fun solveWafChallenge(source: String): String? {
     if (argument.length != WAF_ORDER.size) return null
     val ordered = CharArray(argument.length)
     WAF_ORDER.forEachIndexed { index, position ->
-        if (position - 1 in ordered.indices) ordered[position - 1] = argument[index]
+        if (position - 1 in argument.indices) ordered[index] = argument[position - 1]
     }
     val builder = StringBuilder()
     var offset = 0
