@@ -41,12 +41,13 @@ private class LinkTextView(context: android.content.Context) : TextView(context)
     private var tapped = false
 
     private fun linkAt(x: Float, y: Float): ClickableSpan? {
-        val textLayout = layout ?: return null
+        val textLayout = getLayout() ?: return null
+        if (textLayout.lineCount <= 0) return null
         val line = textLayout.getLineForVertical(y.toInt())
         if (x < textLayout.getLineLeft(line) - slop || x > textLayout.getLineRight(line) + slop)
             return null
-        val offset = runCatching { textLayout.getOffsetForPosition(x, y) }.getOrNull() ?: return null
-        val spans = text as? android.text.Spanned ?: return null
+        val offset = textLayout.getOffsetForPosition(x, y)
+        val spans = getText() as? android.text.Spanned ?: return null
         if (offset < 0 || offset > spans.length) return null
         return spans
             .getSpans(offset, offset, ClickableSpan::class.java)
@@ -244,3 +245,4 @@ fun RichText(
         },
     )
 }
+
