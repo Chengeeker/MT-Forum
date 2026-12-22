@@ -7,40 +7,16 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.net.http.SslError
 import android.os.Environment
 import androidx.browser.customtabs.CustomTabsClient
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.browser.customtabs.CustomTabsServiceConnection
-import android.net.http.SslError
-import android.webkit.*
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirpackage bbs.binmt.cc
-
-import android.annotation.SuppressLint
-import android.app.DownloadManager
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import android.os.Environment
-import androidx.browser.customtabs.CustomTabsClient
-import androidx.browser.customtabs.CustomTabsIntent
-import androidx.browser.customtabs.CustomTabsServiceConnection
-import android.net.http.SslError
-import android.webkit.*
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.core.animateFloatAsState
+import android.webkit.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -74,15 +50,14 @@ private const val CUSTOM_TABS_SERVICE = "android.support.customtabs.action.Custo
 /** Browsers that answer Custom Tabs, preferred in the order Telegram-style apps use. */
 private fun customTabBrowsers(context: Context): List<String> {
     val manager = context.packageManager
-    val service = Intent(CUSTOM_TABS_SERVICE)
     val found =
         runCatching {
                 if (android.os.Build.VERSION.SDK_INT >= 33)
                     manager.queryIntentServices(
-                        service,
+                        Intent(CUSTOM_TABS_SERVICE),
                         android.content.pm.PackageManager.ResolveInfoFlags.of(0),
                     )
-                else manager.queryIntentServices(service, 0)
+                else manager.queryIntentServices(Intent(CUSTOM_TABS_SERVICE), 0)
             }
             .getOrDefault(emptyList())
             .mapNotNull { it.serviceInfo?.packageName }
@@ -198,14 +173,14 @@ internal fun startDownload(
     }
 }
 
-private fun browserHost(url: String): String =
-    runCatching { java.net.URI(url).host }.getOrNull().orEmpty().removePrefix("www.")
-
 internal fun isForumAttachment(url: String): Boolean = sameOrigin(url) && isFileLink(url)
 
 fun downloadAttachment(context: Context, url: String, onError: (String) -> Unit) {
     if (!startDownload(context, url)) onError("附件下载启动失败，请稍后重试")
 }
+
+private fun browserHost(url: String): String =
+    runCatching { java.net.URI(url).host }.getOrNull().orEmpty().removePrefix("www.")
 
 /**
  * In-app browser drawn inside the app window (not a dialog window), so the toolbar is on screen
