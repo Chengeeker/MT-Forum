@@ -93,6 +93,17 @@ fun needsAccount(url: String): Boolean =
             query(url, "view") == "me" && query(url, "uid") == null ||
             url.contains("k_misign-sign"))
 
+fun isForumContentLink(url: String): Boolean =
+    sameOrigin(url) &&
+        readOnlyPage(url) &&
+        (threadId(url) != null ||
+            boardId(url) != null ||
+            userId(url) != null ||
+            url.contains("/forum.php") ||
+            url.contains("/home.php") ||
+            url.contains("/search.php") ||
+            url.contains("/member.php"))
+
 data class Link(
     val title: String,
     val url: String,

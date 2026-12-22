@@ -580,6 +580,10 @@ fun ForumApp(state: ForumState) {
                 browser?.let {
                     BrowserDialog(
                         it,
+                        openForum = { target ->
+                            browser = null
+                            state.load(target)
+                        },
                         onAuthenticated =
                             if (state.screen == "login") {
                                 {
