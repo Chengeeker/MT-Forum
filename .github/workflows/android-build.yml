@@ -31,7 +31,8 @@ jobs:
       - name: Surface Gradle errors
         if: failure()
         run: |
-          grep -E '^e: |^w: .*error|error:|FAILURE:' build.log | head -40 | while IFS= read -r line; do echo "::error::$line"; done || true
+          grep -A8 -E 'What went wrong|^e: |Execution failed|error:' build.log | head -60 | while IFS= read -r line; do echo "::error::${line}"; done || true
+          tail -40 build.log | while IFS= read -r line; do echo "::error::${line}"; done || true
       - name: Report menu regression failures
         if: failure()
         run: |
