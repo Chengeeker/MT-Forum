@@ -25,7 +25,13 @@ jobs:
         with:
           packages: 'platforms;android-36 build-tools;37.0.0'
       - name: Build and lint Android Release
-        run: bash ./gradlew --no-daemon -PciUnsignedRelease=true :app:lintRelease :app:assembleRelease :app:testDebugUnitTest --tests '*ReleaseSelectionTest' --tests '*GalleryFilmstripSizeTest' --tests '*PostMenuGlassTest' --tests '*ScreenRenderTest.homePullMovesOnlyTheSelectedForumPage' --tests '*ScreenRenderTest.aboutRestoresOriginalActionsAndBundledLicenses' --tests '*ReadingRefreshTest' --tests '*FeedPrefetchTest' --tests '*FeedTailTest' --tests '*GlassStoreTest' --tests '*UnifiedGlassChoiceTest' --tests '*SyncedNavigationGlassTest.composeBackdropSeparatesDarkMaterialsAndCanSwitchBack' --tests '*GalleryAnchorTest' --tests '*ForumParserTest' --tests '*LoginPageStateTest'
+        run: |
+          set -o pipefail
+          bash ./gradlew --no-daemon -PciUnsignedRelease=true :app:lintRelease :app:assembleRelease :app:testDebugUnitTest --tests '*ReleaseSelectionTest' --tests '*GalleryFilmstripSizeTest' --tests '*PostMenuGlassTest' --tests '*ScreenRenderTest.homePullMovesOnlyTheSelectedForumPage' --tests '*ScreenRenderTest.aboutRestoresOriginalActionsAndBundledLicenses' --tests '*ReadingRefreshTest' --tests '*FeedPrefetchTest' --tests '*FeedTailTest' --tests '*GlassStoreTest' --tests '*UnifiedGlassChoiceTest' --tests '*SyncedNavigationGlassTest.composeBackdropSeparatesDarkMaterialsAndCanSwitchBack' --tests '*GalleryAnchorTest' --tests '*ForumParserTest' --tests '*LoginPageStateTest' 2>&1 | tee build.log
+      - name: Surface Gradle errors
+        if: failure()
+        run: |
+          grep -E '^e: |^w: .*error|error:|FAILURE:' build.log | head -40 | while IFS= read -r line; do echo "::error::$line"; done || true
       - name: Report menu regression failures
         if: failure()
         run: |
