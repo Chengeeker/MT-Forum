@@ -7,6 +7,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Environment
 import androidx.browser.customtabs.CustomTabsClient
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.browser.customtabs.CustomTabsServiceConnection
@@ -30,6 +31,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Environment
 import androidx.browser.customtabs.CustomTabsClient
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.browser.customtabs.CustomTabsServiceConnection
@@ -177,6 +179,7 @@ internal fun startDownload(
                 .setNotificationVisibility(
                     DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
                 )
+                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename)
         if (!mimeType.isNullOrBlank()) request.setMimeType(mimeType)
         // Forum attachments are served only to a signed-in session, so DownloadManager needs
         // the same session cookie the in-app HTTP client uses.
