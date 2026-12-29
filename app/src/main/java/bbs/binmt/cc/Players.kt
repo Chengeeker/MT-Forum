@@ -1117,4 +1117,5 @@ fun VideoDialog(url: String, state: ForumState, author: String, onClose: () -> U
                 }
             }
         }
+    }
 }
