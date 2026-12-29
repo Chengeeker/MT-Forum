@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -42,6 +43,8 @@ class Backdrop(val layer: GraphicsLayer, val background: Color) {
     var origin = Offset.Zero
     var coordinates: LayoutCoordinates? = null
     internal var galleryHeader: LayoutCoordinates? = null
+    internal var galleryFlight by mutableStateOf<(DrawScope.() -> Unit)?>(null)
+    internal var galleryScrim by mutableFloatStateOf(0f)
     var revision = 0L
         private set
 
@@ -88,7 +91,11 @@ fun Modifier.captureBackdrop(backdrop: Backdrop) =
             backdrop.coordinates = it
         }
         .drawWithContent {
-            backdrop.layer.record { this@drawWithContent.drawContent() }
+            val flight = backdrop.galleryFlight
+            backdrop.layer.record {
+                this@drawWithContent.drawContent()
+                flight?.invoke(this)
+            }
             drawLayer(backdrop.layer)
             backdrop.recorded()
         }

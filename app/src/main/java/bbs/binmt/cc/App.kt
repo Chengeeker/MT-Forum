@@ -116,8 +116,8 @@ fun ForumApp(state: ForumState) {
     SideEffect {
         (context as? android.app.Activity)?.window?.let { window ->
             androidx.core.view.WindowCompat.getInsetsController(window, hostView).apply {
-                isAppearanceLightStatusBars = !dark
-                isAppearanceLightNavigationBars = !dark
+                isAppearanceLightStatusBars = !dark && media == null
+                isAppearanceLightNavigationBars = !dark && media == null
             }
         }
         state.feedback = { type ->
@@ -189,7 +189,7 @@ fun ForumApp(state: ForumState) {
         MaterialTheme(colorScheme = colors, typography = type) {
             ProvideTextStyle(type.bodyMedium) {
                 Box(Modifier.fillMaxSize()) {
-                PredictiveBackHandler(state.canBack) { events ->
+                PredictiveBackHandler(state.canBack && media == null) { events ->
                     if (state.writing) events.collect {}
                     else if (dirty || state.dirtyForms.values.any { it }) {
                         events.collect {}
@@ -244,7 +244,7 @@ fun ForumApp(state: ForumState) {
                             val enabled = state.settings.bool("liquidGlass")
                             val glass = readingHeaderGlass(backdrop.layer, { backdrop.origin }, pageBackground,
                                 enabled, state.settings.bool("translucentNavigationGlass"))
-                            Box(Modifier.readingSlide(readingBars, top = true).galleryHeader()) {
+                            Box(Modifier.readingSlide(readingBars, top = true).galleryChromeFade().galleryHeader()) {
                                 if (glass == null) FrostedBackdrop(Modifier.matchParentSize(), dark,
                                     blurDp = if (enabled) currentGlass()?.blur ?: 20f else 20f)
                                 else Box(Modifier.matchParentSize().then(glass))
@@ -454,6 +454,7 @@ fun ForumApp(state: ForumState) {
                                                 "$ORIGIN/forum.php?mod=post&action=newthread&fid=$fid"
                                             )
                                         },
+                                        modifier = Modifier.galleryChromeFade(),
                                         icon = { Icon(Icons.Outlined.Edit, null) },
                                         text = { Text("发帖") },
                                         shape =
@@ -469,11 +470,14 @@ fun ForumApp(state: ForumState) {
                                 }
                         },
                         bottomBar = {
-                            if (root) ForumNavigation(state, Modifier.readingSlide(readingBars, top = false))
-                            else if (
+                            if (root) Box(Modifier.galleryChromeFade()) {
+                                ForumNavigation(state, Modifier.readingSlide(readingBars, top = false))
+                            } else if (
                                 state.screen == "home" && state.page?.posts?.isNotEmpty() == true
                             )
-                                QuickReply(state, { dirty = it }, { openWebPage(context, it) { message -> state.error = message } })
+                                Box(Modifier.galleryChromeFade()) {
+                                    QuickReply(state, { dirty = it }, { openWebPage(context, it) { message -> state.error = message } })
+                                }
                         },
                     ) { padding ->
                         val behind = true

@@ -46,8 +46,12 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.geometry.lerp
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.scale
@@ -60,7 +64,9 @@ import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -250,29 +256,82 @@ fun GalleryDialog(
         }
         closing = true
     }
+    val hostBackdrop = LocalBackdrop.current
     val backdrop = rememberBackdrop(Color.Black)
-    Dialog(
-        onDismissRequest = ::close,
-        properties =
-            DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    var rootSize by remember { mutableStateOf(Size.Zero) }
+    val hostAttached = hostBackdrop?.coordinates?.isAttached == true
+    val hostFlightActive = hostAttached && active != null && flightImage != null && (closing || transition.value < 1f)
+    fun DrawScope.drawGalleryFlight(
+        anchorRect: GalleryAnchor,
+        bitmap: ImageBitmap,
+        overlayOrigin: Offset,
+        overlaySize: Size,
+        drawOrigin: Offset,
     ) {
-        MediaWindow()
-        BackHandler(onBack = ::close)
-        CompositionLocalProvider(LocalBackdrop provides backdrop) {
-            Box(
-                Modifier.fillMaxSize()
-                    .onGloballyPositioned { screenOrigin = it.positionOnScreen() }
-                    .background(Color.Black.copy(alpha = transition.value))
-                    .then(if (closing && active != null) Modifier.pointerInput(active, screenOrigin) {
-                        awaitEachGesture {
-                            val down = awaitFirstDown(false, PointerEventPass.Initial)
-                            if (active.visible.contains(down.position + screenOrigin)) {
-                                down.consume()
-                                closing = false
-                            }
+        val screen = Rect(overlayOrigin, overlaySize)
+        val pixels = Size(bitmap.width.toFloat(), bitmap.height.toFloat())
+        val start = galleryFit(anchorRect.bounds, pixels)
+        val end = galleryFit(screen, pixels, flightTransform)
+        val t = transition.value
+        val plane = lerp(start, end, t).translate(-drawOrigin)
+        val clip = anchorRect.clipTo(end.intersect(screen), t).translate(-drawOrigin)
+        if (!clip.isEmpty) clipRect(clip.left, clip.top, clip.right, clip.bottom) {
+            translate(plane.left, plane.top) {
+                scale(plane.width / pixels.width, plane.height / pixels.height, Offset.Zero) {
+                    drawImage(bitmap)
+                }
+            }
+        }
+    }
+    SideEffect {
+        if (hostBackdrop != null) {
+            hostBackdrop.galleryScrim = transition.value
+            val bitmap = flightImage
+            val origin = screenOrigin
+            hostBackdrop.galleryFlight = if (hostFlightActive && active != null && bitmap != null && origin.isSpecified && rootSize.width > 0f && rootSize.height > 0f) {
+                {
+                    drawRect(Color.Black.copy(alpha = transition.value))
+                    drawGalleryFlight(active, bitmap, origin, rootSize, hostBackdrop.origin)
+                }
+            } else null
+        }
+    }
+    DisposableEffect(hostBackdrop) {
+        onDispose {
+            hostBackdrop?.galleryFlight = null
+            hostBackdrop?.galleryScrim = 0f
+        }
+    }
+    BackHandler(onBack = ::close)
+    CompositionLocalProvider(LocalBackdrop provides backdrop) {
+        Box(
+            Modifier.fillMaxSize()
+                .onGloballyPositioned {
+                    screenOrigin = it.positionInRoot()
+                    rootSize = Size(it.size.width.toFloat(), it.size.height.toFloat())
+                }
+                .background(if (hostFlightActive) Color.Transparent else Color.Black.copy(alpha = transition.value))
+                .pointerInput(closing, active, screenOrigin) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(false, PointerEventPass.Initial)
+                        if (closing && active != null && screenOrigin.isSpecified &&
+                            active.visible.contains(down.position + screenOrigin)
+                        ) {
+                            down.consume()
+                            closing = false
                         }
-                    } else Modifier)
-            ) {
+                    }
+                }
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false)
+                        do {
+                            val event = awaitPointerEvent()
+                            event.changes.forEach { it.consume() }
+                        } while (event.changes.any { it.pressed })
+                    }
+                }
+        ) {
                 Box {
                     HorizontalPager(
                         pager,
@@ -434,19 +493,21 @@ fun GalleryDialog(
                     }
                     val bitmap = flightImage
                     if (active != null && bitmap != null) {
-                        Canvas(Modifier.fillMaxSize()) {
-                            val screen = Rect(screenOrigin, size)
-                            val pixels = Size(bitmap.width.toFloat(), bitmap.height.toFloat())
-                            val start = galleryFit(active.bounds, pixels)
-                            val end = galleryFit(screen, pixels, flightTransform)
-                            val t = transition.value
-                            val plane = lerp(start, end, t).translate(-screenOrigin)
-                            val clip = active.clipTo(end.intersect(screen), t).translate(-screenOrigin)
-                            if (!clip.isEmpty) clipRect(clip.left, clip.top, clip.right, clip.bottom) {
-                                translate(plane.left, plane.top) {
-                                    scale(plane.width / pixels.width, plane.height / pixels.height, Offset.Zero) {
-                                        drawImage(bitmap)
-                                    }
+                        val hostPaneRect = if (hostFlightActive) {
+                            hostBackdrop?.coordinates?.takeIf { it.isAttached }?.boundsInRoot()
+                                ?.translate(-screenOrigin)
+                        } else null
+                        if (!hostFlightActive) {
+                            Canvas(Modifier.fillMaxSize()) {
+                                drawGalleryFlight(active, bitmap, screenOrigin, size, screenOrigin)
+                            }
+                        } else if (hostPaneRect != null && (hostPaneRect.left > 0.5f || hostPaneRect.top > 0.5f ||
+                                hostPaneRect.right < rootSize.width - 0.5f || hostPaneRect.bottom < rootSize.height - 0.5f)
+                        ) {
+                            Canvas(Modifier.fillMaxSize()) {
+                                val panePath = Path().apply { addRect(hostPaneRect) }
+                                clipPath(panePath, ClipOp.Difference) {
+                                    drawGalleryFlight(active, bitmap, screenOrigin, size, screenOrigin)
                                 }
                             }
                         }
@@ -1057,5 +1118,4 @@ fun VideoDialog(url: String, state: ForumState, author: String, onClose: () -> U
                 }
             }
         }
-    }
 }
