@@ -593,7 +593,6 @@ fun GalleryDialog(
                 }
             }
         }
-    }
     DisposableEffect(Unit) { onDispose { state.maintainCache() } }
 }
 
